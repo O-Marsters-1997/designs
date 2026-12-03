@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "design-system/index.html",
+  "entry": "design-system/index.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-09T11:44:27.056Z",
+  "updatedAt": "2026-10-09T11:44:27.056Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true
+  }
+}

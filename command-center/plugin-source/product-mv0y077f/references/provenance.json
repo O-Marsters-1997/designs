@@ -1,0 +1,19 @@
+{
+  "candidateId": "9aecb877-110e-4e61-baa8-9fcad813eec8",
+  "projectId": "91191034-dd10-4996-95a4-b70b6ffe6a86",
+  "runId": "19a9479e-15d0-4dac-86e9-7cfce1ee41a6",
+  "conversationId": "c15e6d98-5450-444c-8b7d-f743c697da56",
+  "provenance": {
+    "summary": "Detected from PRODUCT.md after a successful run.",
+    "detectedAt": 1791548946134
+  },
+  "sourceRefs": [
+    {
+      "kind": "file",
+      "value": "PRODUCT.md",
+      "label": "PRODUCT.md",
+      "size": 2597,
+      "copied": true
+    }
+  ]
+}

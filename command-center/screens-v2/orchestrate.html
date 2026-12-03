@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Command Centre · orchestration prototype</title>
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../design-system/components.css">
+<link rel="stylesheet" href="orchestrate/variant-a.css">
+<link rel="stylesheet" href="orchestrate/variant-b.css">
+<link rel="stylesheet" href="orchestrate/variant-c.css">
+<style>
+  html, body { height: 100%; }
+  #root { height: 100dvh; }
+
+  .proto-switcher {
+    position: fixed; left: 50%; bottom: 14px; translate: -50% 0; z-index: 100;
+    display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 3px;
+    border-radius: var(--radius-pill); background: oklch(0.2 0.01 276); color: oklch(0.97 0 0);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), var(--elev-overlay);
+    font-size: var(--text-xs); white-space: nowrap;
+  }
+  .proto-switcher button {
+    display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%;
+    background: transparent; color: inherit;
+  }
+  .proto-switcher button:hover { background: rgb(255 255 255 / 0.12); }
+  .proto-switcher .label { padding: 0 8px; font-weight: var(--weight-medium); }
+  .proto-switcher .label b { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 5px; background: rgb(255 255 255 / 0.16); font-weight: 600; }
+  .proto-switcher .label span { color: oklch(0.72 0 0); font-weight: 400; margin-left: 6px; }
+  @media (max-width: 760px) {
+    .proto-switcher { bottom: auto; top: 8px; left: auto; right: 8px; translate: none; height: 30px; }
+    .proto-switcher .label span { display: none; }
+    .proto-switcher button { width: 24px; height: 24px; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<nav class="proto-switcher" aria-label="Prototype variant">
+  <button type="button" data-dir="-1" aria-label="Previous variant"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+  <span class="label" id="proto-label"></span>
+  <button type="button" data-dir="1" aria-label="Next variant"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+</nav>
+
+<script src="orchestrate/data.js"></script>
+<script src="orchestrate/logs.js"></script>
+<script src="orchestrate/variant-a.js"></script>
+<script src="orchestrate/variant-b.js"></script>
+<script src="orchestrate/variant-c.js"></script>
+<script>
+  (() => {
+    const keys = Object.keys(window.VARIANTS);
+    const params = new URLSearchParams(location.search);
+    const current = keys.includes(params.get("variant")) ? params.get("variant") : keys[0];
+    const v = window.VARIANTS[current];
+    document.getElementById("proto-label").innerHTML = `<b>${current}</b>${v.name}<span>${v.echoes}</span>`;
+    document.title = `${v.name} · Command Centre`;
+    v.mount(document.getElementById("root"));
+
+    function go(dir) {
+      const next = keys[(keys.indexOf(current) + dir + keys.length) % keys.length];
+      params.set("variant", next);
+      location.replace(`${location.pathname}?${params}`);
+    }
+    document.querySelectorAll(".proto-switcher [data-dir]").forEach((b) => b.addEventListener("click", () => go(Number(b.dataset.dir))));
+    document.addEventListener("keydown", (e) => {
+      if (CC.typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "ArrowLeft" || e.key === "[") go(-1);
+      if (e.key === "ArrowRight" || e.key === "]") go(1);
+    });
+  })();
+</script>
+</body>
+</html>
