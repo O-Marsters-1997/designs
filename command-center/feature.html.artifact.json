@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "explore/reader-hifi/feature.html",
+  "entry": "explore/reader-hifi/feature.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-12-04T21:23:09.070Z",
+  "updatedAt": "2026-12-04T21:23:09.070Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true
+  }
+}

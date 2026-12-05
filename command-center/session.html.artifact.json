@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "explore/reader-hifi/session.html",
+  "entry": "explore/reader-hifi/session.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-12-04T20:57:05.643Z",
+  "updatedAt": "2026-12-04T20:57:05.643Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true
+  }
+}

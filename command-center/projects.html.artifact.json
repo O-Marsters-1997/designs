@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "explore/reader-hifi/projects.html",
+  "entry": "explore/reader-hifi/projects.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-12-04T21:23:09.045Z",
+  "updatedAt": "2026-12-04T21:23:09.045Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true
+  }
+}

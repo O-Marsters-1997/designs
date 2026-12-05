@@ -1,8 +1,8 @@
 {
   "version": 1,
   "kind": "html",
-  "title": "design/index.html",
-  "entry": "design/index.html",
+  "title": "explore/reader-hifi/index.html",
+  "entry": "explore/reader-hifi/index.html",
   "renderer": "html",
   "status": "complete",
   "exports": [
@@ -10,8 +10,8 @@
     "pdf",
     "zip"
   ],
-  "createdAt": "2026-10-09T11:24:04.606Z",
-  "updatedAt": "2026-10-09T11:24:04.606Z",
+  "createdAt": "2026-12-04T21:23:33.519Z",
+  "updatedAt": "2026-12-04T21:23:33.519Z",
   "metadata": {
     "inferred": true,
     "reconciled": true
