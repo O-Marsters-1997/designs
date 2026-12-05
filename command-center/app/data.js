@@ -103,56 +103,18 @@ window.CC = (() => {
     return `${Math.floor(min / 1440)}d`;
   }
 
-  const I = (d, cls = "icon") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-  const ICON = {
-    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-    inbox: '<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6l2-8Z"/>',
-    play: '<circle cx="12" cy="12" r="9"/><path d="m10 9 5 3-5 3V9Z"/>',
-    review: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V9a3 3 0 0 0-3-3h-3"/><path d="m14 4-2 2 2 2"/>',
-    merged: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 8.5v7M8 7.5c2 3 5 4.5 7.5 4.5"/>',
-    graph: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M8.5 6.5 15.5 11M8.5 17.5l7-4.5"/>',
-    chart: '<path d="M3 3v18h18"/><path d="M8 16v-4M13 16V8M18 16v-6"/>',
-    repo: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h12"/>',
-    layers: '<path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-    chev: '<path d="m9 6 6 6-6 6"/>',
-    down: '<path d="m6 9 6 6 6-6"/>',
-    back: '<path d="m15 6-6 6 6 6"/>',
-    x: '<path d="M18 6 6 18M6 6l12 12"/>',
-    check: '<path d="m5 12 4.5 4.5L19 7"/>',
-    term: '<path d="m5 17 5-5-5-5"/><path d="M12 19h7"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z"/>',
-    sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
-    send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
-    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
-    refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
-    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-    more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-    filter: '<path d="M4 5h16M7 12h10M10 19h4"/>',
-    snooze: '<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/>',
-  };
-  const icon = (name, cls) => I(ICON[name], cls);
 
-  const glyph = (s, live) => `<span class="status${live && s === "running" ? " is-live" : ""}" data-s="${s}" role="img" aria-label="${LABEL[s]}"></span>`;
-  const avatar = (p) => `<span class="avatar" data-hue="${p.hue}">${p.name[0]}</span>`;
-
-  let toastTimer;
+  const TOAST = "fixed bottom-18 left-1/2 z-60 flex items-center gap-3 min-h-[38px] max-w-[min(36rem,calc(100vw-2rem))] m-0 px-3.5 py-2 -translate-x-1/2 rounded-lg bg-fg text-surface text-sm shadow-overlay animate-[toast-out_4s_forwards] empty:hidden has-[button]:pr-1.5 [&_button]:h-[26px] [&_button]:px-2 [&_button]:border-0 [&_button]:rounded-sm [&_button]:bg-[color-mix(in_oklab,var(--color-surface)_12%,transparent)] [&_button]:text-inherit [&_button]:font-[500]";
   function toast(msg, undo) {
-    let el = document.getElementById("cc-toast");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "cc-toast";
-      el.className = "toast";
-      el.setAttribute("role", "status");
-      document.body.appendChild(el);
-    }
+    document.getElementById("toast")?.remove();
+    const el = document.createElement("div");
+    el.id = "toast";
+    el.className = TOAST;
+    el.setAttribute("role", "status");
     el.innerHTML = `<span>${msg}</span>${undo ? '<button type="button">Undo</button>' : ""}`;
-    if (undo) el.querySelector("button").onclick = () => { undo(); el.classList.remove("is-on"); };
-    el.classList.add("is-on");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("is-on"), 3200);
+    if (undo) el.querySelector("button").onclick = () => { undo(); el.remove(); };
+    el.addEventListener("animationend", () => el.remove());
+    document.body.appendChild(el);
   }
 
   function tick(fn) {
@@ -168,7 +130,7 @@ window.CC = (() => {
   return {
     PROJECTS, FEATURES, TICKETS, LABEL, RANK, NEEDS_YOU, ACTIVE,
     byKey, project, feature, ticketsOf, projectOf, depth, featureStats, featureState, unlocks,
-    fmtDur, ago, icon, glyph, avatar, toast, tick, typing,
+    fmtDur, ago, toast, tick, typing,
   };
 })();
 
@@ -225,3 +187,20 @@ CC.TOKENS_DAILY = Array.from({ length: 30 }, (_, i) => {
   const tin = Math.round((60 + wave * 150) * weekend) * 1000;
   return { day: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }), tin, tout: Math.round(tin * (0.16 + (i % 5) * 0.012)) };
 });
+
+CC.ACTIVITY = [
+  { id: 14, key: "olly/job-scraper#43", verb: "re-run", outcome: "failed", detail: "2 checks failing", at: 9, dur: "6m12s", trail: [["+0s", "queued"], ["+2s", "picked_up"], ["+3s", "running"], ["+6m15s", "finished", "failed"]], peak: [3.1, false] },
+  { id: 13, key: "olly/job-scraper#42", verb: "launch", outcome: "done", detail: "", at: 52, dur: "11m40s", trail: [["+0s", "queued"], ["+1s", "picked_up"], ["+2s", "running"], ["+11m42s", "finished", "done"]], peak: [2.4, false] },
+  { id: 12, key: "acme/web#1", verb: "resolve", outcome: "failed", detail: "Conflicts with main", at: 95, dur: "2m03s", trail: [["+0s", "queued"], ["+4s", "picked_up"], ["+5s", "running"], ["+2m08s", "finished", "failed"]], peak: [1.8, false] },
+  { id: 11, key: "acme/api#12", verb: "launch", outcome: "done", detail: "", at: 130, dur: "8m22s", auto: true, trail: [["+0s", "queued"], ["+1m10s", "held"], ["+1m12s", "picked_up"], ["+1m13s", "running"], ["+9m35s", "finished", "done"]], peak: [2.2, false] },
+  { id: 10, key: "acme/api#5", verb: "remove-worktree", outcome: "done", detail: "", at: 180, dur: "1s", trail: [["+0s", "queued"], ["+1s", "finished", "done"]] },
+  { id: 9, key: "olly/command-center#89", verb: "refresh", outcome: "done", detail: "", at: 240, dur: "3s", trail: [["+0s", "queued"], ["+3s", "finished", "done"]] },
+  { id: 8, key: "acme/web#10", verb: "retry-push", outcome: "withdrawn", detail: "Superseded by a newer push", at: 300, dur: "0s", trail: [["+0s", "queued"], ["+40s", "finished", "withdrawn"]] },
+  { id: 7, key: "olly/job-scraper#41", verb: "kill", outcome: "done", detail: "", at: 1500, dur: "2s", trail: [["+0s", "queued"], ["+2s", "finished", "done"]] },
+  { id: 6, key: "olly/job-scraper#41", verb: "launch", outcome: "failed", detail: "no commits after this run's baseline", at: 1530, dur: "24m10s", auto: true, trail: [["+0s", "queued"], ["+3s", "picked_up"], ["+4s", "running"], ["+24m14s", "finished", "failed"]], peak: [7.6, true] },
+  { id: 5, key: "olly/command-center#80", verb: "launch", outcome: "done", detail: "", at: 1620, dur: "14m05s", trail: [["+0s", "queued"], ["+2s", "picked_up"], ["+3s", "running"], ["+14m08s", "finished", "done"]], peak: [2.9, false] },
+  { id: 4, key: "olly/command-center#81", verb: "launch", outcome: "done", detail: "", at: 1700, dur: "9m51s", auto: true, trail: [["+0s", "queued"], ["+2s", "picked_up"], ["+3s", "running"], ["+9m54s", "finished", "done"]], peak: [2.5, false] },
+  { id: 3, key: "acme/web#2", verb: "cancel", outcome: "withdrawn", detail: "Cancelled before it started", at: 3000, dur: "0s", trail: [["+0s", "queued"], ["+12s", "finished", "withdrawn"]] },
+  { id: 2, key: "acme/api#11", verb: "follow-up", outcome: "done", detail: "", at: 4400, dur: "5m30s", trail: [["+0s", "queued"], ["+1s", "picked_up"], ["+2s", "running"], ["+5m32s", "finished", "done"]], peak: [1.9, false] },
+  { id: 1, key: "acme/api#5", verb: "launch", outcome: "done", detail: "", at: 7300, dur: "12m44s", trail: [["+0s", "queued"], ["+2s", "picked_up"], ["+3s", "running"], ["+12m47s", "finished", "done"]], peak: [2.0, false] },
+];

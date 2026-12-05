@@ -50,9 +50,8 @@ wave progress across repos.
 
 ## Evidence on Hand
 
-- Demo fixtures: `data/graph.json`, `data/candidates.json` (billing feature,
-  acme/web and acme/api, 12 tickets).
-- Current UI captures in `screens/`.
+- The prototype (`index.html`) mirrors the app's current UI; the app writes
+  fresh captures into `snapshots/` via `just prototype-capture` when it drifts.
 - Other projects and features used in prototypes are illustrative and must
   stay labelled as such outside prototypes.
 

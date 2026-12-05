@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "sync-compare.html",
+  "entry": "sync-compare.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-12-03T23:06:30.640Z",
+  "updatedAt": "2026-12-03T23:06:30.640Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true
+  }
+}

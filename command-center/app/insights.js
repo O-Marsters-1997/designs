@@ -1,236 +1,317 @@
 (() => {
-  const { PROJECTS, FEATURES, icon, glyph, avatar, project } = CC;
-  const { st, pages, topbar } = APP;
+  const { byKey } = CC;
+  const { st, pages } = APP;
   const main = () => APP.main;
 
-  const TODAY = new Date(2026, 9, 16);
-  const dayDate = (s) => new Date(`${s} 2026`);
-  const ago = (s) => Math.round((TODAY - dayDate(s)) / 864e5);
-  const pct = (v) => `${v.toFixed(1)}%`;
-  const share = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-  const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m` : `${Math.round(m)}m`);
-  const k = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : `${Math.round(v / 1000)}k`);
-  const median = (xs) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-  const sum = (xs, f) => xs.reduce((n, x) => n + f(x), 0);
+  const SUB = "text-sm text-muted";
+  const TABLE_FRAME = "mt-3 overflow-x-auto rounded-lg border border-border-soft";
+  const CARD = "rounded-card border border-border bg-surface px-6 py-[22px] max-[560px]:px-4 max-[560px]:py-[18px] [&>h2]:m-0";
+  const CHIP = "inline-flex items-center whitespace-nowrap rounded-sm bg-surface-2 px-1.5 py-px font-mono text-[11.5px] tabular-nums text-muted data-[tone=good]:bg-s-done-soft data-[tone=good]:text-[color-mix(in_oklab,var(--color-s-done),var(--color-ink)_28%)] data-[tone=bad]:bg-s-failed-soft data-[tone=bad]:text-[color-mix(in_oklab,var(--color-s-failed),var(--color-ink)_20%)]";
+  const LIMIT_LIST = "mt-4 grid list-none gap-4 p-0";
+  const LIMIT_ITEM = "grid gap-1.5 text-sm";
+  const LIMIT_METER = "h-1.5 w-auto";
+  const LEDGER = "w-full [&_thead_th]:font-mono [&_thead_th]:uppercase [&_thead_th]:tracking-[0.06em]";
+  const LEDGER_BAR = "h-1.5 w-16 overflow-hidden rounded-sm bg-surface-2";
+  const LEDGER_FILL = "block h-full bg-viz";
+  const SELECT = "min-h-[30px] rounded-sm border border-border bg-surface px-2 text-xs";
+  const PILL_TABS = "inline-flex self-end gap-0.5 mb-4 p-0.5 border border-border rounded-full bg-surface-2 max-[759px]:max-w-full max-[759px]:overflow-x-auto";
+  const RANGE_TABS = "inline-flex gap-0.5 p-0.5 border border-border rounded-full bg-surface-2 max-[759px]:max-w-full max-[759px]:overflow-x-auto mb-0 self-auto";
+  const TILE = "flex flex-col gap-0.5 rounded-lg border border-transparent px-4 py-3.5 text-inherit no-underline hover:bg-surface-2 aria-[current=page]:border-border aria-[current=page]:bg-viz-soft";
+  const CHIP_MARK = "inline-flex items-center rounded-sm bg-surface-2 px-1.5 text-2xs text-muted shrink-0";
 
-  const OLDER = [
-    { title: "Add the health endpoint", feature: "Observability", project: "acme", day: "Sep 18", agent: 0.6, follow: 0 },
-    { title: "Scaffold the metrics package", feature: "Observability", project: "acme", day: "Sep 19", agent: 1.0, follow: 0.3 },
-    { title: "Wire structured logging", feature: "Observability", project: "acme", day: "Sep 22", agent: 1.4, follow: 0.5 },
-    { title: "Golden-test the greenhouse adapter", feature: "Testing abstractions", project: "job-scraper", day: "Sep 24", agent: 0.7, follow: 0 },
-    { title: "Golden-test the lever adapter", feature: "Testing abstractions", project: "job-scraper", day: "Sep 25", agent: 0.5, follow: 0 },
-    { title: "Usage meter data model", feature: "Usage meters", project: "command-center", day: "Sep 27", agent: 1.2, follow: 0.6 },
-  ];
-  const CHECKS = ["lint", "unit", "build", "integration"];
-  const runs = [...OLDER, ...CC.MERGED].map((m, i) => {
-    const n = (a, b) => a + ((i * 37 + b * 11) % 7) * b;
-    const rerun = (i * 5) % 7 === 0 ? 1 : 0, resolve = i % 6 === 2 ? 1 : 0, steer = i % 4 === 1 ? 1 : 0;
-    const firstGreen = i % 3 !== 0;
-    const tokIn = Math.round((m.agent + m.follow) * 150000 + n(20000, 9000));
+  const TODAY = new Date(2026, 9, 16);
+  const DAY = 864e5;
+  const DEFAULTS = { range: "30d", repo: "", feature: "", metric: "tokens", view: "ticket", rework: "green" };
+  const REPOS = ["acme/api", "acme/web", "olly/command-center", "olly/job-scraper"];
+  const SKILLS = { acme: ["tdd", "go-idiomatic", "code-review"], "olly/job-scraper": ["tdd", "go-testing"], "olly/command-center": ["solid-app", "tdd", "frontend-best-practices"] };
+
+  const M = (title, repo, feature, ago, key) => ({ title, repo, feature, ago, key });
+  const MERGED = [
+    M("Wire the export job", "acme/api", "billing", 2, "acme/api#5"),
+    M("Weekly limit meter", "olly/command-center", "usage-meters", 4, "olly/command-center#81"),
+    M("Add the invoice model", "acme/api", "billing", 5),
+    M("Five-hour window meter", "olly/command-center", "usage-meters", 6, "olly/command-center#80"),
+    M("Golden-test the greenhouse adapter", "olly/job-scraper", "test-abstractions", 8),
+    M("Wire the Stripe webhook", "acme/web", "billing", 9),
+    M("Session index schema", "olly/command-center", "global-view", 11),
+    M("Document the refund flow", "acme/web", "billing", 14),
+    M("Golden-test the lever adapter", "olly/job-scraper", "test-abstractions", 15),
+    M("Usage line parser", "olly/command-center", "usage-meters", 18),
+    M("Extract the tax table", "acme/api", "billing", 21),
+    M("Project filter for the rail", "olly/command-center", "global-view", 24),
+    M("Add the billing settings page", "acme/web", "billing", 27),
+    M("Introduce storetest", "olly/job-scraper", "test-abstractions", 29),
+    M("Reset-time formatter", "olly/command-center", "usage-meters", 33),
+    M("Retry failed charges", "acme/api", "billing", 40),
+    M("Recorder for HTTP fixtures", "olly/job-scraper", "test-abstractions", 47),
+    M("Feature grouping", "olly/command-center", "global-view", 52),
+    M("Seed the plan catalogue", "acme/api", "billing", 61),
+    M("Table-drive the parser tests", "olly/job-scraper", "test-abstractions", 75),
+  ].map((m, i) => {
+    const h = (n) => ((i * n + 11) % 17) / 16;
+    const tokens = Math.round(120000 + h(37) * 380000);
+    const pushes = i % 5 === 3 ? 3 + (i % 2) : i % 3 === 0 ? 2 : 1;
+    const follow = i % 4 === 2;
+    const conflicted = i % 7 === 3;
+    const skills = SKILLS[m.repo.startsWith("acme/") ? "acme" : m.repo];
+    const stages = m.ago > 55 ? null : [["Setup", "setup", 0.08 + h(5) * 0.06], ...skills.map((s, j) => [s, String(j + 1), (skills.length - j) * (0.5 + h(13 + j))]),
+      ...(follow ? [["Follow-ups", "follow-ups", 0.4]] : []), ...(conflicted ? [["Resolve", "resolve", 0.3]] : [])];
+    const total = stages ? stages.reduce((n, s) => n + s[2], 0) : 1;
     return {
-      ...m, total: m.agent + m.follow, outcome: "merged",
-      runMin: n(8, 6), checkMin: n(4, 2), pushMin: n(1, 1), reviewMin: n(40, 38),
-      rerun, resolve, kill: 0, steer, followRuns: m.follow ? 1 : 0, firstGreen, failedCheck: firstGreen ? null : CHECKS[i % 2 ? 0 : 3],
-      tokIn, tokOut: Math.round(tokIn * 0.19), turns: n(6, 3),
-      tools: { bash: [n(18, 5), i % 3 ? 1 : 3], edit: [n(10, 3), i % 4 ? 0 : 1], read: [n(24, 6), 0], grep: [n(7, 2), i % 5 ? 0 : 1] },
+      ...m, tokens, pushes, conflicted, refreshed: conflicted || i % 4 === 1,
+      wall: Math.round(900 + h(23) * 5400), tools: Math.round(30 + h(29) * 120), pct: (tokens / 5.2e6) * 100,
+      stages: stages && stages.map(([label, hue, w]) => ({ label, hue, tokens: Math.round((w / total) * tokens) })),
+      merged: new Date(TODAY - m.ago * DAY),
     };
   });
-  const withdrawn = CC.WASTE.tickets.map((w, i) => ({ ...w, project: w.feature === "Billing" ? "acme" : "acme", day: ["Oct 3", "Oct 11"][i], total: w.pct, outcome: "withdrawn", tokIn: 210000 + i * 90000, tokOut: 40000, turns: 18 + i * 6, tools: { bash: [40, 9], edit: [12, 2], read: [30, 0], grep: [8, 1] } }));
 
-  Object.assign(st, { irange: 14, iproj: "", ifeat: "", itab: "overview", iall: new Set() });
+  const PARKS = [
+    { reason: "Needs a decision on the API shape", example: "Should refunds be a separate endpoint or a flag on charges?", repo: "acme/api", feature: "billing", ago: 3, tokens: 84000 },
+    { reason: "Needs a decision on the API shape", example: "Keep the v1 invoice fields or rename them now?", repo: "acme/api", feature: "billing", ago: 19, tokens: 61000 },
+    { reason: "Missing credentials", example: "STRIPE_TEST_KEY is not set in the worktree", repo: "acme/web", feature: "billing", ago: 9, tokens: 22000 },
+    { reason: "Ticket too large", example: "Splitting into adapter-by-adapter tickets", repo: "olly/job-scraper", feature: "test-abstractions", ago: 12, tokens: 143000 },
+    { reason: "Blocked by a failing upstream test", example: "queue tests fail on main before any change", repo: "olly/job-scraper", feature: "test-abstractions", ago: 26, tokens: 38000 },
+    { reason: "Ticket too large", example: "The index and the sort want separate PRs", repo: "olly/command-center", feature: "global-view", ago: 44, tokens: 117000 },
+  ];
+  const JOBS = [
+    { name: "go test ./queue/...", repo: "olly/job-scraper", feature: "test-abstractions", ago: 2, fix: 52000 },
+    { name: "lint", repo: "olly/job-scraper", feature: "test-abstractions", ago: 2, fix: 9000 },
+    { name: "lint", repo: "olly/job-scraper", feature: "test-abstractions", ago: 15, fix: 7000 },
+    { name: "e2e / chromium", repo: "olly/command-center", feature: "usage-meters", ago: 6, fix: 71000 },
+    { name: "e2e / chromium", repo: "olly/command-center", feature: "global-view", ago: 24, fix: 64000 },
+    { name: "build", repo: "acme/web", feature: "billing", ago: 9, fix: 18000 },
+    { name: "integration", repo: "acme/api", feature: "billing", ago: 21, fix: 96000 },
+  ];
+  const CONFLICTS = [
+    { path: "internal/billing/invoice.go", repo: "acme/api", feature: "billing", ago: 5, ticket: "acme/api#22", repeat: false },
+    { path: "internal/billing/invoice.go", repo: "acme/api", feature: "billing", ago: 21, ticket: "acme/api#24", repeat: true },
+    { path: "go.sum", repo: "acme/api", feature: "billing", ago: 21, ticket: "acme/api#24", repeat: false, generated: true },
+    { path: "web/src/rail.tsx", repo: "olly/command-center", feature: "global-view", ago: 11, ticket: "olly/command-center#86", repeat: false },
+    { path: "web/src/rail.tsx", repo: "olly/command-center", feature: "global-view", ago: 24, ticket: "olly/command-center#87", repeat: false },
+    { path: "app/routes/settings.tsx", repo: "acme/web", feature: "billing", ago: 27, ticket: "acme/web#14", repeat: false },
+  ];
+  const PAIRS = [
+    { a: "olly/command-center#86", b: "olly/command-center#87", path: "web/src/rail.tsx", repo: "olly/command-center", feature: "global-view", ago: 24 },
+    { a: "acme/api#22", b: "acme/api#24", path: "internal/billing/invoice.go", repo: "acme/api", feature: "billing", ago: 21 },
+  ];
 
-  function inPeriod(r, offset = 0) {
-    const d = ago(r.day) - offset * st.irange;
-    return d >= 0 && d < st.irange && (!st.iproj || r.project === st.iproj) && (!st.ifeat || r.feature === st.ifeat);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const median = (xs) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const sum = (xs, f) => xs.reduce((n, x) => n + f(x), 0);
+  const fmtTokens = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}k` : `${Math.round(v)}`);
+  const fmtWall = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, "0")}m` : s >= 60 ? `${Math.floor(s / 60)}m` : `${Math.round(s)}s`);
+  const fmtDay = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const pctOf = (n, d) => `${d ? Math.round((n / d) * 100) : 0}%`;
+  const ticketName = (k) => k.slice(k.lastIndexOf("#"));
+
+  const METRICS = [
+    ["tokens", "Tokens", (r) => r.tokens, fmtTokens],
+    ["pct", "% of week", (r) => r.pct, (v) => `${v.toFixed(1)}%`],
+    ["wall", "Wall clock", (r) => r.wall, fmtWall],
+    ["tools", "Tool calls", (r) => r.tools, (v) => `${Math.round(v)}`],
+  ];
+  const REWORK = [
+    ["green", "First push green", (rs) => rs.filter((r) => r.pushes === 1).length / rs.length, (rs) => rs.length, true],
+    ["conflicted", "Refreshes conflicted", (rs) => { const x = rs.filter((r) => r.refreshed); return x.length ? x.filter((r) => r.conflicted).length / x.length : null; }, (rs) => rs.filter((r) => r.refreshed).length, false],
+    ["pushes", "Three or more pushes", (rs) => rs.filter((r) => r.pushes >= 3).length / rs.length, (rs) => rs.length, false],
+  ];
+
+  function params() {
+    const q = new URLSearchParams((st.lastHash || "").split("?")[1] || "");
+    const p = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, q.get(k) || v]));
+    if (!["7d", "30d", "90d"].includes(p.range)) p.range = DEFAULTS.range;
+    if (!REPOS.includes(p.repo)) p.repo = "";
+    return p;
   }
-  const period = (offset = 0) => ({ merged: runs.filter((r) => inPeriod(r, offset)), withdrawn: withdrawn.filter((r) => inPeriod(r, offset)) });
-
-  function stats(p) {
-    const done = p.merged.length + p.withdrawn.length;
-    const clean = p.merged.filter((r) => !r.rerun && !r.resolve && !r.followRuns && !r.steer).length;
-    return {
-      merged: p.merged.length,
-      mergeRate: done ? p.merged.length / done : null,
-      ttm: p.merged.length ? median(p.merged.map((r) => r.runMin + r.checkMin + r.pushMin + r.reviewMin)) : null,
-      cost: p.merged.length ? median(p.merged.map((r) => r.total)) : null,
-      autonomy: p.merged.length ? clean / p.merged.length : null,
-      spend: sum(p.merged, (r) => r.total) + sum(p.withdrawn, (r) => r.total),
-    };
-  }
-
-  function delta(now, prev, { lowerIsBetter = false, fmt }) {
-    if (now == null || prev == null || prev === 0) return `<span class="ci-delta">no earlier data</span>`;
-    const d = now - prev;
-    if (Math.abs(d) < 1e-9) return `<span class="ci-delta">no change</span>`;
-    const good = lowerIsBetter ? d < 0 : d > 0;
-    return `<span class="ci-delta ${good ? "is-good" : "is-bad"}">${d > 0 ? "+" : "−"}${fmt(Math.abs(d))} vs previous ${st.irange} days</span>`;
-  }
-
-  function headline(s, prev) {
-    const tiles = [
-      ["Merged", s.merged, prev.merged, (v) => String(v), {}, "tickets"],
-      ["Merge rate", s.mergeRate, prev.mergeRate, (v) => `${Math.round(v * 100)}%`, {}, "merged vs withdrawn"],
-      ["Time to merge", s.ttm, prev.ttm, hm, { lowerIsBetter: true }, "median, launch to merge"],
-      ["Cost per merge", s.cost, prev.cost, pct, { lowerIsBetter: true }, "median share of a week"],
-    ];
-    return `<div class="ci-strip">${tiles.map(([l, v, p, f, o, sub]) => `<div class="ci-stat"><span class="ci-stat-l">${l}</span><b>${v == null ? "—" : f(v)}</b><span class="ci-stat-sub">${sub}</span>${delta(v, p, { ...o, fmt: f })}</div>`).join("")}</div>`;
-  }
-
-  function limits() {
-    const u = CC.USAGE, dayOfWeek = 3.5, projected = Math.round((u.weekly.pct / dayOfWeek) * 7);
-    return `<section class="cc-module" aria-labelledby="lim-h"><h2 id="lim-h">Limits</h2>
-      <div class="cc-limits">
-        <div class="cc-limit"><span>Five-hour window</span><div class="meter"><span style="width:${u.fiveHour.pct}%"></span></div><b>${u.fiveHour.pct}%</b><span class="meta">resets ${u.fiveHour.resets}</span></div>
-        <div class="cc-limit"><span>Weekly</span><div class="meter ci-meter-proj"><span style="width:${u.weekly.pct}%"></span><i style="left:${Math.min(projected, 100)}%" title="Projected at reset"></i></div><b>${u.weekly.pct}%</b><span class="meta">≈${projected}% at reset ${u.weekly.resets}</span></div>
-      </div></section>`;
-  }
-
-  function observations(p) {
-    const out = [];
-    const m = p.merged;
-    if (m.length) {
-      const fails = CHECKS.map((c) => [c, m.filter((r) => r.failedCheck === c).length]).sort((a, b) => b[1] - a[1])[0];
-      if (fails[1]) out.push(["failed", `<b>${fails[0]}</b> failed the first push on ${fails[1]} of ${m.length} merged tickets.`, "quality"]);
-      const review = median(m.map((r) => r.reviewMin)), agent = median(m.map((r) => r.runMin));
-      if (review > agent) out.push(["attention", `PRs wait <b>${hm(review)}</b> for your review on median, ${Math.round(review / agent)}× longer than agents take to write them.`, "flow"]);
-      const top = Object.entries(m.reduce((a, r) => ({ ...a, [r.feature]: (a[r.feature] || 0) + r.total }), {})).sort((a, b) => b[1] - a[1])[0];
-      out.push(["running", `<b>${top[0]}</b> used the most of your limit: ${pct(top[1])} of a week across its merges.`, "spend"]);
-    }
-    if (p.withdrawn.length) out.push(["blocked", `${p.withdrawn.length} withdrawn ticket${p.withdrawn.length > 1 ? "s" : ""} wasted <b>${pct(sum(p.withdrawn, (r) => r.total))}</b> of a week.`, "spend"]);
-    return out.length ? `<section class="cc-module" aria-labelledby="obs-h"><h2 id="obs-h">Worth a look</h2><ul class="ci-obs">${out.map(([s, t, tab]) => `<li>${glyph(s)}<span>${t}</span><button class="btn btn-ghost btn-sm" type="button" data-act="itab" data-v="${tab}">See ${tab}</button></li>`).join("")}</ul></section>` : "";
-  }
-
-  function dotChart(rows) {
-    if (!rows.length) return empty();
-    const W = 720, H = 220, L = 44, R = 16, T = 12, B = 28;
-    const ymax = Math.max(1, Math.ceil(Math.max(...rows.map((r) => r.total), CC.WASTE.pct)));
-    const x = (i) => L + (rows.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (rows.length - 1));
-    const y = (v) => T + (1 - v / ymax) * (H - T - B);
-    const med = rows.map((_, i) => median(rows.slice(Math.max(0, i - 9), i + 1).map((r) => r.total)));
-    return `<div class="cc-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Spend per merged ticket, ${rows.length} tickets">
-      ${Array.from({ length: ymax + 1 }, (_, v) => `<line class="cc-grid${v ? "" : " is-base"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="cc-tick" x="${L - 8}" y="${y(v)}" dy="0.32em" text-anchor="end">${v}%</text>`).join("")}
-      <text class="cc-tick" x="${x(0)}" y="${H - 6}">${rows[0].day}</text><text class="cc-tick" x="${x(rows.length - 1)}" y="${H - 6}" text-anchor="end">${rows[rows.length - 1].day}</text>
-      <line class="cc-waste" x1="${L}" x2="${W - R}" y1="${y(CC.WASTE.pct)}" y2="${y(CC.WASTE.pct)}"><title>Waste from withdrawn tickets</title></line>
-      <path class="cc-median" d="${med.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ")}"/>
-      ${rows.map((r, i) => `<circle class="cc-dot" cx="${x(i)}" cy="${y(r.total)}" r="4"><title>${r.title} · ${r.feature} · ${r.day}: ${pct(r.total)} (agent ${pct(r.agent)}, follow-up ${pct(r.follow)})</title></circle>`).join("")}
-    </svg></div>`;
-  }
-
-  function tokenBars() {
-    const days = CC.TOKENS_DAILY.slice(-st.irange);
-    const W = 720, H = 180, L = 48, R = 8, T = 10, B = 26;
-    const top = Math.max(...days.map((d) => d.tin + d.tout)), step = 100000, ymax = Math.ceil(top / step) * step;
-    const bw = (W - L - R) / days.length, gap = Math.min(4, bw * 0.3), y = (v) => H - B - (v / ymax) * (H - T - B);
-    return `<div class="cc-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tokens per day">
-      ${[0, ymax / 2, ymax].map((v) => `<line class="cc-grid${v ? "" : " is-base"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="cc-tick" x="${L - 8}" y="${y(v)}" dy="0.32em" text-anchor="end">${k(v)}</text>`).join("")}
-      ${days.map((d, i) => { const xx = L + i * bw + gap / 2, w = bw - gap; return `<g><title>${d.day}: ${k(d.tin)} input, ${k(d.tout)} output</title><rect class="cc-bar-in" x="${xx}" y="${y(d.tin)}" width="${w}" height="${H - B - y(d.tin)}" rx="2"/><rect class="cc-bar-out" x="${xx}" y="${y(d.tin + d.tout)}" width="${w}" height="${Math.max(0, y(d.tin) - y(d.tin + d.tout) - 2)}" rx="2"/></g>`; }).join("")}
-      <text class="cc-tick" x="${L}" y="${H - 6}">${days[0].day}</text><text class="cc-tick" x="${W - R}" y="${H - 6}" text-anchor="end">${days[days.length - 1].day}</text>
-    </svg></div>`;
-  }
-
-  function barList(rows, { fmt = (v) => v, max, tone = "" } = {}) {
-    const top = max || Math.max(...rows.map((r) => r.v), 1);
-    return `<ul class="ci-bars">${rows.map((r) => `<li><span class="ci-bar-l">${r.l}</span><span class="ci-bar ${r.tone || tone}"><i style="width:${(r.v / top) * 100}%"></i></span><span class="ci-bar-v">${fmt(r.v)}${r.sub ? ` <span class="meta">${r.sub}</span>` : ""}</span></li>`).join("")}</ul>`;
-  }
-
-  function capped(id, rows, render, n = 6) {
-    const all = st.iall.has(id);
-    return `${render(all ? rows : rows.slice(0, n))}${rows.length > n ? `<button class="btn btn-ghost btn-sm ci-more" type="button" data-act="iall" data-v="${id}">${all ? "Show fewer" : `Show all ${rows.length}`}</button>` : ""}`;
-  }
-
-  const empty = () => `<div class="cc-empty"><b>Nothing in this range</b><span>Widen the range or clear the filters.</span></div>`;
-  const mod = (id, title, sub, body, legend = "") => `<section class="cc-module" aria-labelledby="${id}"><div class="cc-module-head"><h2 id="${id}">${title}</h2>${legend}</div>${sub ? `<p class="cc-module-sub">${sub}</p>` : ""}${body}</section>`;
-  const legend = (items) => `<div class="cc-legend">${items.map(([cls, l]) => `<span><i class="${cls}"></i>${l}</span>`).join("")}</div>`;
-
-  const SEG = [["runMin", "Agent running", "ci-seg-run"], ["checkMin", "Checks", "ci-seg-check"], ["pushMin", "Push", "ci-seg-push"], ["reviewMin", "Waiting on you", "ci-seg-review"]];
-
-  const TABS = {
-    overview(p, s, prev) {
-      return headline(s, prev) + limits() + observations(p)
-        + mod("sp-h", "Spend per merged ticket", "Share of the weekly limit each ticket used, from launch to merge.", dotChart(p.merged), legend([["cc-key-dot", "Ticket"], ["cc-key-line", "Rolling median of 10"], ["cc-key-waste", "Waste"]]));
-    },
-    spend(p) {
-      const byFeat = Object.values(p.merged.reduce((a, r) => { (a[r.feature] ||= { l: r.feature, v: 0, n: 0, project: r.project }).v += r.total; a[r.feature].n++; return a; }, {})).sort((a, b) => b.v - a.v);
-      const tin = sum(CC.TOKENS_DAILY.slice(-st.irange), (d) => d.tin), tout = sum(CC.TOKENS_DAILY.slice(-st.irange), (d) => d.tout);
-      return mod("sp1", "Spend per merged ticket", "Share of the weekly limit each ticket used, from launch to merge.", dotChart(p.merged), legend([["cc-key-dot", "Ticket"], ["cc-key-line", "Rolling median of 10"], ["cc-key-waste", "Waste"]]))
-        + mod("sp2", "Tokens per day", `${k(tin)} input and ${k(tout)} output over the last ${st.irange} days.`, tokenBars(), legend([["cc-key-sq", "Input"], ["cc-key-sq is-out", "Output"]]))
-        + mod("sp3", "By feature", "Where the limit went. Withdrawn work is shown separately as waste.", byFeat.length ? barList([...byFeat.map((f) => ({ l: `${avatar(project(f.project))}${f.l}`, v: f.v, sub: `${f.n} merged` })), ...(p.withdrawn.length ? [{ l: `${glyph("failed")}Withdrawn`, v: sum(p.withdrawn, (r) => r.total), sub: `${p.withdrawn.length} tickets`, tone: "is-waste" }] : [])], { fmt: pct }) : empty())
-        + mod("sp4", "Merged tickets", "", p.merged.length ? capped("merged", [...p.merged].reverse(), (rows) => `<div class="cc-table-wrap"><table class="cc-table"><thead><tr><th>Ticket</th><th>Feature</th><th>Merged</th><th class="num">Agent</th><th class="num">Follow-up</th><th class="num">Total</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.title}</td><td><span class="cc-tfeat">${avatar(project(r.project))}${r.feature}</span></td><td class="meta">${r.day}</td><td class="num">${pct(r.agent)}</td><td class="num">${r.follow ? pct(r.follow) : "—"}</td><td class="num"><b>${pct(r.total)}</b></td></tr>`).join("")}</tbody></table></div>`) : empty());
-    },
-    flow(p) {
-      const m = p.merged;
-      if (!m.length) return empty();
-      const meds = SEG.map(([f, l, c]) => [l, c, median(m.map((r) => r[f]))]);
-      const tot = sum(meds, (x) => x[2]);
-      const scoped = (r) => (!st.iproj || r.project === st.iproj) && (!st.ifeat || r.feature === st.ifeat);
-      const weeks = [3, 2, 1, 0].map((w) => {
-        const inW = (r) => { const d = ago(r.day); return d >= w * 7 && d < (w + 1) * 7 && scoped(r); };
-        const mw = runs.filter(inW), ww = withdrawn.filter(inW);
-        const d0 = new Date(TODAY - (w + 1) * 7 * 864e5 + 864e5);
-        return { l: d0.toLocaleDateString("en-US", { month: "short", day: "numeric" }), merged: mw.length, runs: sum(mw, (r) => 1 + r.rerun + r.resolve + r.followRuns) + ww.length };
-      });
-      const wmax = Math.max(...weeks.map((w) => w.runs), 1);
-      return mod("fl1", "Where the time goes", `Median ${hm(tot)} from launch to merge. Segments are each stage's median.`,
-          `<div class="ci-stack" role="img" aria-label="${meds.map(([l, , v]) => `${l} ${hm(v)}`).join(", ")}">${meds.map(([l, c, v]) => `<span class="${c}" style="flex:${v}" title="${l}: ${hm(v)}"></span>`).join("")}</div>
-          <ul class="ci-stack-key">${meds.map(([l, c, v]) => `<li><i class="${c}"></i>${l}<b>${hm(v)}</b></li>`).join("")}</ul>`)
-        + mod("fl2", "Per ticket", "Longest first. Indigo is time a PR sat waiting for your review.", capped("ttm", [...m].sort((a, b) => (b.runMin + b.checkMin + b.pushMin + b.reviewMin) - (a.runMin + a.checkMin + a.pushMin + a.reviewMin)), (rows) => {
-          const mx = Math.max(...rows.map((r) => r.runMin + r.checkMin + r.pushMin + r.reviewMin));
-          return `<ul class="ci-tl">${rows.map((r) => { const t = r.runMin + r.checkMin + r.pushMin + r.reviewMin; return `<li><span class="ci-tl-t">${r.title}<span class="meta">${r.feature}</span></span><span class="ci-tl-bar" style="--w:${(t / mx) * 100}%">${SEG.map(([f, l, c]) => `<span class="${c}" style="flex:${r[f]}" title="${l}: ${hm(r[f])}"></span>`).join("")}</span><span class="ci-bar-v">${hm(t)}</span></li>`; }).join("")}</ul>`;
-        }))
-        + mod("fl3", "Throughput", "Agent runs started and tickets merged per week. A run count rising faster than merges means more rework.",
-          `<div class="ci-cols">${weeks.map((w) => `<div class="ci-col"><div class="ci-col-bars"><span class="ci-col-runs" style="height:${(w.runs / wmax) * 100}%" title="${w.runs} runs"></span><span class="ci-col-merged" style="height:${(w.merged / wmax) * 100}%" title="${w.merged} merged"></span></div><span class="ci-col-n">${w.runs} · <b>${w.merged}</b></span><span class="meta">${w.l}</span></div>`).join("")}</div>`,
-          legend([["cc-key-sq is-out", "Runs"], ["cc-key-sq", "Merged"]]));
-    },
-    quality(p) {
-      const m = p.merged, done = m.length + p.withdrawn.length;
-      if (!done) return empty();
-      const green = m.filter((r) => r.firstGreen).length, clean = m.filter((r) => !r.rerun && !r.resolve && !r.followRuns && !r.steer).length;
-      const funnel = [["Finished", done], ["Opened a PR", done], ["Checks green on first push", green], ["Merged", m.length], ["Merged with no intervention", clean]];
-      const all = [...m, ...p.withdrawn];
-      const tools = ["bash", "edit", "read", "grep"].map((t) => { const c = sum(all, (r) => r.tools[t][0]), f = sum(all, (r) => r.tools[t][1]); return { l: t, v: c ? (f / c) * 100 : 0, sub: `${f} of ${c} calls` }; }).sort((a, b) => b.v - a.v);
-      const sizes = [["XS", 0, 100e3], ["S", 100e3, 250e3], ["M", 250e3, 400e3], ["L", 400e3, 600e3], ["XL", 600e3, Infinity]].map(([l, a, b]) => ({ l, v: all.filter((r) => r.tokIn >= a && r.tokIn < b).length, tone: l === "L" || l === "XL" ? "is-warn" : "" }));
-      const iv = [["Re-runs", "rerun"], ["Resolves", "resolve"], ["Steers mid-run", "steer"], ["Follow-up runs", "followRuns"], ["Kills", "kill"]].map(([l, f]) => ({ l, v: sum(m, (r) => r[f]) }));
-      return mod("q1", "From launch to clean merge", `${share(clean, done)}% of finished tickets merged with no re-run, resolve, steer or follow-up.`,
-          `<ol class="ci-funnel">${funnel.map(([l, v]) => `<li><span class="ci-bar-l">${l}</span><span class="ci-bar"><i style="width:${share(v, done)}%"></i></span><span class="ci-bar-v">${v}<span class="meta">${share(v, done)}%</span></span></li>`).join("")}</ol>`)
-        + mod("q2", "First-push failures by check", "Which required check most often sends an agent back.", barList(CHECKS.map((c) => ({ l: c, v: m.filter((r) => r.failedCheck === c).length, sub: "tickets" })).sort((a, b) => b.v - a.v), { tone: "is-fail" }))
-        + `<div class="ci-two">${mod("q3", "Interventions", "Times you stepped in.", barList(iv))}${mod("q4", "Run size", "By input tokens. L and XL runs are worth splitting.", barList(sizes))}</div>`
-        + mod("q5", "Tool-call failure rate", "Failed tool calls as a share of all calls, from the run logs.", barList(tools, { fmt: (v) => `${v.toFixed(1)}%`, tone: "is-fail" }));
-    },
+  const href = (p, change = {}) => {
+    const n = { ...p, ...change }, q = new URLSearchParams();
+    Object.entries(n).forEach(([k, v]) => { if (v && v !== DEFAULTS[k]) q.set(k, v); });
+    const s = q.toString();
+    return s ? `#/insights?${s}` : "#/insights";
   };
+
+  const scoped = (p, offset = 0) => (x) => {
+    const days = parseInt(p.range, 10), d = x.ago - offset * days;
+    return d >= 0 && d < days && (!p.repo || x.repo === p.repo) && (!p.feature || x.feature === p.feature);
+  };
+  const weeksOf = (p) => Array.from({ length: Math.ceil(parseInt(p.range, 10) / 7) }, (_, w) => w).reverse();
+  const byWeek = (p, rows) => weeksOf(p).map((w) => ({ week: new Date(TODAY - (w + 1) * 7 * DAY + DAY), rows: rows.filter((r) => Math.floor(r.ago / 7) === w) }));
+
+  function chip(now, prev, n, lowerIsBetter) {
+    if (!n) return null;
+    if (now == null || !prev) return { text: "n too small" };
+    const f = (now - prev) / prev;
+    return { text: `${f < 0 ? "↘" : "↗"} ${f >= 0 ? "+" : ""}${(f * 100).toFixed(1)}%`, tone: Math.abs(f) < 1e-9 ? "" : (f < 0) === lowerIsBetter ? "good" : "bad" };
+  }
+
+  function spark(xs) {
+    const pts = xs.filter((x) => x != null);
+    if (pts.length < 2) return "";
+    const lo = Math.min(...pts), span = Math.max(Math.max(...pts) - lo, 1e-9);
+    return pts.map((v, i) => `${i ? "L" : "M"} ${(i * 72 / (pts.length - 1)).toFixed(2)} ${(26 - ((v - lo) / span) * 24).toFixed(2)}`).join(" ");
+  }
+  const sparkSvg = (id, path) => `<svg class="block flex-none overflow-visible" width="72" height="28" viewBox="0 0 72 28" aria-hidden="true"><defs><linearGradient id="spark-${id}" x1="0" y1="0" x2="0" y2="1"><stop class="[stop-color:var(--color-viz)] [stop-opacity:0.25]" offset="0"></stop><stop class="[stop-color:var(--color-viz)] [stop-opacity:0]" offset="1"></stop></linearGradient></defs><path d="${path} V28 H0 Z" fill="url(#spark-${id})"></path><path class="fill-none stroke-viz stroke-[1.5]" d="${path}"></path></svg>`;
+
+  const chipMark = (c) => (c ? `<span class="${CHIP}"${c.tone ? ` data-tone="${c.tone}"` : ""}>${c.text}</span>` : "");
+  const tiles = (label, list, cols = 4) => `<nav class="mt-4 grid gap-2 max-[560px]:grid-cols-2 ${cols === 3 ? "grid-cols-3" : "grid-cols-4"}" aria-label="${label}">${list.map((t) => `<a class="${TILE}" href="${t.href}"${t.current ? ' aria-current="page"' : ""}><span class="${SUB}">${t.label}</span><span class="flex items-end justify-between gap-2"><b class="text-[24px] font-semibold tabular-nums tracking-[-0.02em] max-[560px]:text-[20px]">${t.figure}</b>${t.spark ? sparkSvg(t.id, t.spark) : ""}</span>${t.chip ? `<span>${chipMark(t.chip)}</span>` : ""}</a>`).join("")}</nav>`;
+  const pillTabs = (cls, label, tabs) => `<nav class="${cls}" aria-label="${label}">${tabs.map(([h, text, cur]) => `<a class="${APP.sessionKit.PILL_TAB}" href="${h}"${cur ? ' aria-current="page"' : ""}>${text}</a>`).join("")}</nav>`;
+  const select = (name, label, all, options, value) => `<select class="${SELECT}" aria-label="${label}" data-ins="${name}"><option value="">${all}</option>${options.map((o) => `<option value="${o}"${o === value ? " selected" : ""}>${o}</option>`).join("")}</select>`;
+  const emptyLine = (text, cls = "mt-3") => `<p class="text-muted ${cls} mb-0">${text}</p>`;
+
+  const W = 720, H = 240, PAD = { l: 48, r: 12, t: 12, b: 28 };
+  const AXIS = 'fill="var(--color-muted)" font-size="11" font-family="var(--font-mono)"';
+  function frame(ymax, fmt, xTicks) {
+    const y = (v) => PAD.t + (1 - v / ymax) * (H - PAD.t - PAD.b);
+    const grid = [0, 0.5, 1].map((f) => `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${y(ymax * f)}" y2="${y(ymax * f)}" stroke="var(--color-border${f ? "-soft" : ""})"></line><text x="${PAD.l - 8}" y="${y(ymax * f)}" dy="0.32em" text-anchor="end" ${AXIS}>${fmt(ymax * f)}</text>`).join("");
+    const ticks = xTicks.map(([x, label, anchor = "middle"]) => `<text x="${x}" y="${H - 8}" text-anchor="${anchor}" ${AXIS}>${label}</text>`).join("");
+    return { y, axes: grid + ticks };
+  }
+  const svg = (label, body) => `<svg class="block h-auto w-full overflow-visible" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${body}</svg>`;
+
+  function ticketChart(p, rows, [, , val, fmt]) {
+    const days = parseInt(p.range, 10), xs = [...rows].sort((a, b) => a.merged - b.merged);
+    const x = (r) => PAD.l + (1 - r.ago / days) * (W - PAD.l - PAD.r);
+    const ymax = Math.max(...xs.map(val)) * 1.15;
+    const { y, axes } = frame(ymax, fmt, [[PAD.l, fmtDay(new Date(TODAY - days * DAY)), "start"], [W - PAD.r, fmtDay(TODAY), "end"]]);
+    const rolling = xs.map((r, i) => median(xs.slice(Math.max(0, i - 9), i + 1).map(val)));
+    const line = xs.map((r, i) => `${i ? "L" : "M"}${x(r).toFixed(1)} ${y(rolling[i]).toFixed(1)}`).join(" ");
+    const dots = xs.map((r) => {
+      const ref = r.key ? ticketName(r.key) : r.repo;
+      const dot = `<circle cx="${x(r).toFixed(1)}" cy="${y(val(r)).toFixed(1)}" r="4.5" fill="var(--color-viz)" fill-opacity="0.8"><title>${esc(`${ref} ${r.title}\nMerged ${fmtDay(r.merged)}\n${fmt(val(r))}${r.key ? "\nClick to open the session" : ""}`)}</title></circle>`;
+      return r.key && byKey(r.key) ? `<a href="${APP.sessionHash(r.key)}">${dot}</a>` : dot;
+    }).join("");
+    return svg("Merged ticket cost", `${axes}<path d="${line}" fill="none" stroke="var(--color-viz)" stroke-width="2" stroke-dasharray="5 4"></path>${dots}`);
+  }
+
+  function weekChart(p, rows, [, , val, fmt]) {
+    const weeks = byWeek(p, rows).map((w) => ({ ...w, value: w.rows.length ? median(w.rows.map(val)) : null })).filter((w) => w.value != null);
+    if (!weeks.length) return emptyLine("No merged tickets in these weeks", "");
+    const ymax = Math.max(...weeks.map((w) => w.value)) * 1.15, rangeMedian = median(rows.map(val));
+    const x = (i) => PAD.l + (weeks.length === 1 ? (W - PAD.l - PAD.r) / 2 : (i * (W - PAD.l - PAD.r)) / (weeks.length - 1));
+    const { y, axes } = frame(ymax, fmt, weeks.map((w, i) => [x(i), fmtDay(w.week), i === 0 && weeks.length > 1 ? "start" : i === weeks.length - 1 && weeks.length > 1 ? "end" : "middle"]));
+    const pts = weeks.map((w, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(w.value).toFixed(1)}`).join(" ");
+    const base = y(0).toFixed(1);
+    return svg("Merged ticket cost", `<defs><linearGradient id="ins-area" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--color-viz)" stop-opacity="0"></stop><stop offset="1" stop-color="var(--color-viz)" stop-opacity="0.3"></stop></linearGradient></defs>${axes}
+      <path d="${pts} L${x(weeks.length - 1).toFixed(1)} ${base} L${x(0).toFixed(1)} ${base} Z" fill="url(#ins-area)"></path>
+      <line x1="${PAD.l}" x2="${W - PAD.r}" y1="${y(rangeMedian)}" y2="${y(rangeMedian)}" stroke="var(--color-meta)" stroke-dasharray="4 4"></line>
+      <path d="${pts}" fill="none" stroke="var(--color-viz)" stroke-width="2.25"></path>
+      ${weeks.map((w, i) => `<circle cx="${x(i)}" cy="${y(w.value)}" r="10" fill="transparent"><title>Week of ${fmtDay(w.week)}\nMedian ${fmt(w.value)} · ${w.rows.length} tickets</title></circle>`).join("")}`);
+  }
+
+  function reworkChart(p, rows) {
+    const asPct = p.rework === "pushes";
+    const bars = byWeek(p, rows).filter((w) => w.rows.length).map((w) => {
+      if (asPct) { const v = w.rows.filter((r) => r.pushes >= 3).length / w.rows.length; return { w, total: v, hit: v, tip: `Week of ${fmtDay(w.week)}\n${(v * 100).toFixed(1)}% needed three or more pushes · ${w.rows.length} tickets` }; }
+      const pool = p.rework === "conflicted" ? w.rows.filter((r) => r.refreshed) : w.rows;
+      const hit = p.rework === "conflicted" ? pool.filter((r) => !r.conflicted).length : pool.filter((r) => r.pushes === 1).length;
+      return { w, total: pool.length, hit, tip: `Week of ${fmtDay(w.week)}\n${hit} of ${pool.length} tickets ${p.rework === "conflicted" ? "refreshed without conflict" : "green on the first push"}` };
+    });
+    const ymax = asPct ? 1 : Math.max(1, ...bars.map((b) => b.total));
+    const band = (W - PAD.l - PAD.r) / bars.length;
+    const { y, axes } = frame(ymax, asPct ? (v) => `${Math.round(v * 100)}%` : (v) => `${Math.round(v)}`, bars.map((b, i) => [PAD.l + band * (i + 0.5), fmtDay(b.w.week)]));
+    const rect = (i, v, fill, op) => `<rect x="${PAD.l + band * i + 2}" y="${y(v)}" width="${Math.max(band - 4, 1)}" height="${y(0) - y(v)}" fill="${fill}" fill-opacity="${op}"></rect>`;
+    return svg("Rework by week", `${axes}${bars.map((b, i) => `<g><title>${b.tip}</title>${asPct ? "" : rect(i, b.total, "var(--color-meta)", 0.35)}${rect(i, b.hit, "var(--color-viz)", 1)}</g>`).join("")}`);
+  }
+
+  function stageRows(list) {
+    const totals = {};
+    list.forEach((r) => r.stages.forEach((s) => { (totals[s.label] ||= { label: s.label, hue: s.hue, tokens: 0 }).tokens += s.tokens; }));
+    const rows = Object.values(totals), all = sum(rows, (r) => r.tokens), top = Math.max(...rows.map((r) => r.tokens));
+    return rows.map((r) => ({ ...r, share: r.tokens / all, top: r.tokens === top }));
+  }
+  const stageList = (rows) => `<ul class="${LIMIT_LIST}" aria-label="stage share">${[...rows].sort((a, b) => b.share - a.share).map((r) => `<li class="${LIMIT_ITEM}"><span class="flex items-baseline justify-between gap-2"><span class="stage-key" data-stage="${r.hue}">${esc(r.label)}</span><b class="tabular-nums">${Math.round(r.share * 100)}% <span class="text-muted font-normal">${fmtTokens(r.tokens)}</span></b></span><span class="meter ${LIMIT_METER}" aria-hidden="true"><span class="meter-fill"${r.top ? " data-top" : ""} style="width: ${(r.share * 100).toFixed(2)}%;"></span></span></li>`).join("")}</ul>`;
+  const unrecorded = (n) => (n ? `<p class="mt-3 ${SUB}">${n} earlier ${n === 1 ? "ticket was" : "tickets were"} not recorded with skill phases and ${n === 1 ? "is" : "are"} left out.</p>` : "");
+
+  function limit(label, u) {
+    return `<li class="${LIMIT_ITEM}"><span class="flex items-baseline justify-between gap-2"><span>${label}</span><b class="tabular-nums">${u.pct}%</b></span><span class="meter ${LIMIT_METER}" role="meter" aria-valuenow="${u.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${label}"><span class="meter-fill" style="width: ${u.pct}%;"></span></span><span class="text-muted text-xs">resets ${u.resets}</span></li>`;
+  }
+
+  const ledgerTable = (label, heads, body) => `<div class="${TABLE_FRAME}"><table class="${LEDGER}" aria-label="${label}"><thead><tr>${heads.map((h, i) => `<th scope="col"${i ? ' class="text-right"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const barCell = (share, value) => `<td class="text-right tabular-nums"><span class="inline-flex items-center justify-end gap-2"><span class="${LEDGER_BAR} hidden sm:block" aria-hidden="true"><span class="${LEDGER_FILL}" style="width: ${share}%;"></span></span>${value}</span></td>`;
+  const card = (id, title, sub, body, extra = "") => `<section class="${CARD}${extra}" aria-labelledby="${id}"><h2 id="${id}">${title}</h2><p class="${SUB}">${sub}</p>${body}</section>`;
+
+  function grouped(list, key) {
+    const out = {};
+    list.forEach((x) => { (out[key(x)] ||= []).push(x); });
+    return Object.entries(out);
+  }
 
   pages.insights = () => {
-    if (TABS[st.v]) { st.itab = st.v; st.v = "A"; }
-    const p = period(), s = stats(p), prev = stats(period(1));
-    const feats = FEATURES.filter((f) => !st.iproj || f.project === st.iproj);
-    const filtered = st.iproj || st.ifeat;
-    main().innerHTML = `
-      ${topbar("<strong>Insights</strong>")}
-      <div class="cc-page cc-page-narrow ci-page">
-        <div class="cc-page-head"><h1>Insights</h1><p>What your agents cost, how fast work moves, and where it goes wrong.</p></div>
-        <div class="ci-filters" role="toolbar" aria-label="Filters">
-          <div class="tabs" role="radiogroup" aria-label="Range">${[7, 14, 30].map((n) => `<button class="tab" role="radio" type="button" aria-checked="${st.irange === n}" aria-selected="${st.irange === n}" data-act="irange" data-v="${n}">${n} days</button>`).join("")}</div>
-          <label class="cc-select"><span class="sr-only">Project</span><select data-iproj><option value="">All projects</option>${PROJECTS.map((x) => `<option value="${x.id}" ${st.iproj === x.id ? "selected" : ""}>${x.name}</option>`).join("")}</select>${icon("down", "icon icon-sm")}</label>
-          <label class="cc-select"><span class="sr-only">Feature</span><select data-ifeat><option value="">All features</option>${[...new Set([...feats.map((f) => f.title), ...runs.filter((r) => !st.iproj || r.project === st.iproj).map((r) => r.feature)])].map((f) => `<option ${st.ifeat === f ? "selected" : ""}>${f}</option>`).join("")}</select>${icon("down", "icon icon-sm")}</label>
-          ${filtered ? `<button class="btn btn-ghost btn-sm" type="button" data-act="iclear">Clear filters</button>` : ""}
-          <span class="ci-count">${s.merged} merged · ${p.withdrawn.length} withdrawn</span>
+    const p = params(), days = parseInt(p.range, 10), inScope = scoped(p), prevScope = scoped(p, 1);
+    const repoScoped = (x) => !p.repo || x.repo === p.repo;
+    const features = [...new Set(MERGED.filter(repoScoped).map((r) => r.feature))].sort();
+    if (!features.includes(p.feature)) p.feature = "";
+    const rows = MERGED.filter(inScope), prev = MERGED.filter(prevScope);
+    const metric = METRICS.find((m) => m[0] === p.metric) || METRICS[0];
+    const recorded = rows.filter((r) => r.stages), unrec = rows.length - recorded.length;
+
+    const costTiles = METRICS.map(([id, label, val, fmt]) => {
+      const now = rows.length ? median(rows.map(val)) : null, before = prev.length >= 2 ? median(prev.map(val)) : null;
+      const weekly = byWeek(p, rows).map((w) => (w.rows.length ? median(w.rows.map(val)) : null));
+      return { id, label, href: href(p, { metric: id }), current: id === metric[0], figure: now == null ? "—" : fmt(now), spark: spark(weekly), chip: chip(rows.length >= 2 ? now : null, before, rows.length, true) };
+    });
+    const rework = REWORK.find((r) => r[0] === p.rework) || REWORK[0];
+    const reworkTiles = REWORK.map(([id, label, f, n, higherIsBetter]) => {
+      const now = rows.length ? f(rows) : null, before = prev.length >= 2 ? f(prev) : null;
+      const weekly = byWeek(p, rows).map((w) => (w.rows.length ? f(w.rows) : null));
+      return { id: `rw-${id}`, label, href: href(p, { rework: id }), current: id === rework[0], figure: now == null ? "—" : `${Math.round(now * 100)}%`, spark: spark(weekly), chip: chip(rows.length >= 2 ? now : null, before, n(rows), !higherIsBetter) };
+    });
+    const sel = costTiles.find((t) => t.current);
+
+    const bands = [["First push", "done", (r) => r.pushes === 1], ["Two pushes", "running", (r) => r.pushes === 2], ["Three or more", "failed", (r) => r.pushes >= 3]].map(([label, g, f]) => {
+      const xs = rows.filter(f);
+      return `<div class="flex flex-col gap-0.5 border-l-[3px] py-1 pl-3 data-[band=done]:border-l-s-done data-[band=failed]:border-l-s-failed data-[band=running]:border-l-s-running" data-band="${g}"><span class="${SUB}">${label}</span><b class="text-[20px] tabular-nums tracking-[-0.02em]">${xs.length} <span class="text-muted font-normal">${pctOf(xs.length, rows.length)}</span></b><span class="text-muted text-sm">median ${fmtTokens(median(xs.map((r) => r.tokens)))} tokens · ${fmtWall(median(xs.map((r) => r.wall)))}</span></div>`;
+    }).join("");
+
+    const flow = recorded.length ? stageRows(recorded) : [];
+    const bars = grouped(recorded, (r) => (p.repo ? r.feature : r.repo)).sort(([a], [b]) => a.localeCompare(b)).map(([label, xs]) => ({ label, rows: stageRows(xs) }));
+    const stageSource = `<p class="mt-3 ${SUB}">Stages: skills these tickets loaded</p>`;
+
+    const skills = p.repo ? grouped(recorded.flatMap((r) => r.stages.filter((s) => /^\d$/.test(s.hue)).map((s) => ({ ...s, r }))), (s) => s.label)
+      .map(([skill, xs]) => ({ skill, tickets: xs.length, share: xs.length / recorded.length, tokens: sum(xs, (s) => s.tokens) })).sort((a, b) => b.tokens - a.tokens) : [];
+
+    const parks = grouped(PARKS.filter(inScope), (x) => x.reason).map(([reason, xs]) => ({ reason, example: xs[0].example, times: xs.length, tokens: sum(xs, (x) => x.tokens) })).sort((a, b) => b.times - a.times || b.tokens - a.tokens);
+    const jobs = grouped(JOBS.filter(inScope), (x) => `${x.name}\n${x.repo}`).map(([, xs]) => ({ name: xs[0].name, repo: xs[0].repo, failures: xs.length, fix: sum(xs, (x) => x.fix) })).sort((a, b) => b.failures - a.failures || b.fix - a.fix);
+    const hotspots = grouped(CONFLICTS.filter(inScope), (x) => x.path).map(([path, xs]) => ({ path, generated: !!xs[0].generated, tickets: new Set(xs.map((x) => x.ticket)).size, repeats: xs.filter((x) => x.repeat).length })).sort((a, b) => b.tickets - a.tickets);
+    const pairs = PAIRS.filter(inScope);
+    const topOf = (xs, f) => Math.max(1, ...xs.map(f));
+
+    const scope = `${rows.length} merged ${rows.length === 1 ? "ticket" : "tickets"} in the last ${days} days${p.repo ? ` in ${p.repo}` : ` across ${REPOS.length} repos`}`;
+
+    main().innerHTML = `<a href="#/" class="mb-3 hidden min-h-(--hit-min) items-center text-fg-2 max-[759px]:inline-flex">‹ Sections</a><section data-route="insights">
+      <header class="mb-5 flex flex-wrap items-end gap-4"><div><h1>Insights</h1><p class="${SUB}">${scope}</p></div>
+        <div class="ml-auto flex flex-wrap items-center gap-2">${select("repo", "Repository", `All repos (${REPOS.length})`, REPOS, p.repo)}${pillTabs(RANGE_TABS, "Range", ["7d", "30d", "90d"].map((r) => [href(p, { range: r }), r, r === p.range]))}</div></header>
+      <div class="grid grid-cols-1 gap-4">
+        <section class="${CARD}" aria-labelledby="cost-h"><h2 id="cost-h">Per merged ticket</h2><p class="${SUB}">Median per ticket, from launch to merge.</p>
+          ${tiles("Metric", costTiles)}
+          <p class="mt-5 mb-0 flex flex-wrap items-baseline gap-2"><b class="text-3xl font-semibold tabular-nums">${sel.figure}</b><span class="text-muted">median ${sel.label} per ticket${sel.chip ?`, ${chipMark(sel.chip)} vs the prior ${days} days` : ""}</span></p>
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2">${select("feature", "Feature", "All features", features, p.feature)}${pillTabs(PILL_TABS, "Grouping", [[href(p, { view: "ticket" }), "Each ticket", p.view === "ticket"], [href(p, { view: "week" }), "By week", p.view === "week"]])}</div>
+          <div class="mt-4">${rows.length ? (p.view === "week" ? weekChart(p, rows, metric) : ticketChart(p, rows, metric)) : `<p class="text-muted">No merged tickets in the last ${days} days</p>`}</div>
+        </section>
+        <div class="flex min-w-0 flex-col gap-4">
+          <section class="${CARD}" aria-labelledby="limits-h"><h2 id="limits-h">Limits</h2><ul class="${LIMIT_LIST}" aria-label="limits">${limit("five-hour", CC.USAGE.fiveHour)}${limit("weekly", CC.USAGE.weekly)}</ul><p class="mt-4 ${SUB}">Readings come from the usage lines agents write while they run, so a window with no recent run has no reading.</p></section>
+          ${card("stage-share-h", "Stage share", "Where a ticket's tokens go, largest stage first.", (flow.length ? `<div class="mt-3">${stageList(flow)}</div>${stageSource}` : emptyLine(`No recorded tickets in the last ${days} days`)) + unrecorded(unrec))}
         </div>
-        <div class="tabs ci-tabs" role="tablist" aria-label="Insight views">${[["overview", "Overview"], ["spend", "Spend"], ["flow", "Flow"], ["quality", "Quality"]].map(([id, l]) => `<button class="tab" role="tab" type="button" aria-selected="${st.itab === id}" data-act="itab" data-v="${id}">${l}</button>`).join("")}</div>
-        <div role="tabpanel">${TABS[st.itab](p, s, prev)}</div>
-      </div>`;
+      </div>
+      ${card("rework-h", "Rework", "How many pushes merged tickets needed before CI went green, and what the extra pushes cost.", tiles("Rework metric", reworkTiles, 3) + (rows.length ? `<div class="mt-4">${reworkChart(p, rows)}</div><div class="mt-4 grid grid-cols-3 gap-3 max-[560px]:grid-cols-[minmax(0,1fr)]">${bands}</div>` : emptyLine(`No merged tickets in the last ${days} days`, "mt-4")), " mt-4")}
+      ${card("bars-h", "Where a ticket's tokens go", `Each bar is 100% of the tokens that ${p.repo ? "feature" : "repo"}'s tickets spent.`, (bars.length ? `<ul class="mt-3 flex list-none flex-wrap gap-x-4 gap-y-2 p-0 text-sm" aria-label="stages">${[...flow].map((s) => `<li class="before:mr-2 before:inline-block before:size-[0.6rem] before:rounded-sm before:bg-(--stage) before:content-['']" data-stage="${s.hue}">${esc(s.label)}</li>`).join("")}</ul>
+        <ul class="mt-3 grid list-none gap-3 p-0" aria-label="token share by stage">${bars.map((b) => `<li class="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-3 text-sm max-[560px]:grid-cols-[minmax(0,1fr)]"><span class="min-w-0 truncate" title="${b.label}">${b.label}</span><span class="flex h-3.5 overflow-hidden rounded-sm bg-surface-2" role="img" aria-label="${b.rows.map((r) => `${r.label} ${Math.round(r.share * 100)}%, `).join("")}">${b.rows.map((r) => `<span class="h-full bg-(--stage)" data-stage="${r.hue}" style="width: ${(r.share * 100).toFixed(2)}%;" title="${esc(r.label)} ${Math.round(r.share * 100)}%"></span>`).join("")}</span></li>`).join("")}</ul>${stageSource}` : emptyLine(`No recorded tickets in the last ${days} days`)) + unrecorded(unrec), " mt-4")}
+      ${p.repo ? card("skills-h", "Skills", "Skills these tickets loaded, the share of tickets that loaded each, and the tokens spent in them.", (skills.length ? ledgerTable("skills", ["Skill", "Tickets", "Tokens"], skills.map((s) => `<tr><th scope="row" class="w-full max-w-0"><span class="block truncate font-mono" title="${s.skill}">${s.skill}</span></th><td class="text-right tabular-nums"><span class="inline-flex items-center justify-end gap-2"><span class="${LEDGER_BAR}" aria-hidden="true"><span class="${LEDGER_FILL}" style="width: ${Math.round(s.share * 100)}%;"></span></span>${s.tickets} <span class="text-muted">${Math.round(s.share * 100)}%</span></span></td><td class="text-right tabular-nums">${fmtTokens(s.tokens)}</td></tr>`).join("")) : emptyLine(`No skills loaded in the last ${days} days`)) + unrecorded(unrec), " mt-4") : `<p class="text-muted mt-4 mb-0">Pick a repo above to see its skills.</p>`}
+      <div class="mt-4 grid grid-cols-1 gap-4">
+        ${card("parks-h", "Why runs parked", "Reasons agents handed a ticket back to you, with the tokens those runs spent.", parks.length ? ledgerTable("why runs parked", ["Reason", "Times", "Tokens"], parks.map((r) => `<tr><th scope="row" class="w-full max-w-0"><span class="block truncate" title="${esc(r.example)}">${esc(r.reason)}</span></th>${barCell(Math.round((r.times / topOf(parks, (x) => x.times)) * 100), r.times)}<td class="text-right tabular-nums">${fmtTokens(r.tokens)}</td></tr>`).join("")) : emptyLine(`No parked runs in the last ${days} days`))}
+        ${card("jobs-h", "Failing jobs", "CI checks that failed on a pushed ticket, with the tokens fix runs spent on them.", (jobs.length ? ledgerTable("failing jobs", ["Job", "Failures", "Fix tokens"], jobs.map((r) => `<tr><th scope="row" class="w-full max-w-0"><span class="flex min-w-0 items-center gap-2"><span class="truncate font-mono" title="${esc(r.name)}">${esc(r.name)}</span><span class="${CHIP_MARK}">${r.repo}</span></span></th>${barCell(Math.round((r.failures / topOf(jobs, (x) => x.failures)) * 100), r.failures)}<td class="text-right tabular-nums">${fmtTokens(r.fix)}</td></tr>`).join("")) : emptyLine(`No failing jobs in the last ${days} days`)) + `<p class="mt-3 ${SUB}">Rollup checks, such as the repo's insights.rollup_checks (default *-status-check), are left out: they fail whenever any job does.</p>`)}
+      </div>
+      <div class="mt-4 grid grid-cols-1 gap-4">
+        ${card("hotspots-h", "Conflict hotspots", "Paths merge conflicts left unresolved. A repeat is a ticket conflicting again on a path it already conflicted on.", hotspots.length ? `<div class="${TABLE_FRAME}"><table class="w-full" aria-label="conflict hotspots"><thead><tr><th scope="col">Path</th><th scope="col" class="text-right">Tickets</th><th scope="col" class="text-right">Repeats</th></tr></thead><tbody>${hotspots.map((r) => `<tr><th scope="row" class="w-full max-w-0"><span class="flex min-w-0 items-center gap-2"><span class="truncate font-mono" title="${r.path}">${r.path}</span>${r.generated ? `<span class="${CHIP_MARK}">generated</span>` : ""}</span></th><td class="text-right tabular-nums"><span class="inline-flex items-center justify-end gap-2"><span class="meter hidden w-16 sm:block" aria-hidden="true"><span class="meter-fill" style="width: ${Math.round((r.tickets / topOf(hotspots, (x) => x.tickets)) * 100)}%;"></span></span>${r.tickets}</span></td><td class="text-right tabular-nums${r.repeats ? "" : " text-muted"}">${r.repeats || "—"}</td></tr>`).join("")}</tbody></table></div>` : emptyLine(`No conflicts recorded in the last ${days} days`))}
+        ${card("stack-h", "Should have been stacked", "Tickets in one feature, open at once, that conflicted on the same hand-written path.", pairs.length ? `<ul class="mt-3 grid list-none gap-3 p-0">${pairs.map((x) => `<li class="grid min-w-0 gap-0.5 text-sm"><span><span class="font-mono" title="${x.a}">${ticketName(x.a)}</span> <span class="text-muted">and</span> <span class="font-mono" title="${x.b}">${ticketName(x.b)}</span></span><span class="min-w-0 truncate font-mono text-muted" title="${x.path}">${x.path}</span></li>`).join("")}</ul>` : emptyLine(`No pairs in the last ${days} days`))}
+      </div>
+    </section>`;
   };
 
-  const baseAct = pages.onAct, baseChange = pages.onChange;
-  pages.onAct = (a, el, e) => {
-    const v = el.dataset.v;
-    if (a === "irange") { st.irange = Number(v); return APP.renderMain(); }
-    if (a === "itab") { st.itab = v; return APP.renderMain(); }
-    if (a === "iall") { st.iall.has(v) ? st.iall.delete(v) : st.iall.add(v); return APP.renderMain(); }
-    if (a === "iclear") { st.iproj = ""; st.ifeat = ""; return APP.renderMain(); }
-    return baseAct && baseAct(a, el, e);
-  };
+  const baseChange = pages.onChange;
   pages.onChange = (e) => {
-    if (e.target.matches("[data-iproj]")) { st.iproj = e.target.value; st.ifeat = ""; return APP.renderMain(); }
-    if (e.target.matches("[data-ifeat]")) { st.ifeat = e.target.value; return APP.renderMain(); }
+    const name = e.target.dataset?.ins;
+    if (name && st.page === "insights") return APP.go(href(params(), name === "repo" ? { repo: e.target.value, feature: "" } : { [name]: e.target.value }));
     return baseChange && baseChange(e);
   };
 })();
