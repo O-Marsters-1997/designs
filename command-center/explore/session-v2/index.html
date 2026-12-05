@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session · Reader prototype</title>
+<style>
+@font-face { font-family: "Inter"; src: url("../../design-system/fonts/inter-variable.woff2") format("woff2"); font-weight: 100 900; }
+:root { --bg: oklch(0.93 0.005 90); --fg: oklch(0.23 0.005 90); --muted: oklch(0.51 0.005 90); --line: oklch(0.88 0.005 90); --on: oklch(0.998 0.002 90); }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template-rows: auto 1fr; background: var(--bg); color: var(--fg); font: 400 13px/1.4 "Inter", system-ui, sans-serif; letter-spacing: -0.006em; -webkit-font-smoothing: antialiased; }
+.bar { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); background: oklch(0.965 0.005 90); }
+.bar h1 { margin: 0 6px 0 0; font-size: 13px; font-weight: 590; }
+.seg { display: inline-flex; padding: 2px; border-radius: 7px; background: oklch(0.91 0.005 90); }
+.seg button { font: inherit; color: var(--muted); background: none; border: 0; height: 26px; padding: 0 10px; border-radius: 5px; cursor: pointer; transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), color 120ms cubic-bezier(0.2, 0, 0, 1); }
+.seg button:hover { color: var(--fg); }
+.seg button[aria-pressed="true"] { background: var(--on); color: var(--fg); box-shadow: 0 1px 2px oklch(0.2 0.01 90 / 0.08); }
+.seg kbd { font: inherit; color: oklch(0.6 0.005 90); margin-left: 4px; }
+.label { color: var(--muted); margin-right: -10px; }
+.note { margin-left: auto; color: var(--muted); }
+button:focus-visible { outline: 2px solid oklch(0.56 0.15 276 / 0.6); outline-offset: 1px; }
+.stage { position: relative; overflow: hidden; }
+.frame { position: absolute; left: 50%; top: 16px; transform-origin: top center; border: 0; background: white; border-radius: 6px; box-shadow: 0 0 0 1px oklch(0.2 0.01 90 / 0.08), 0 24px 60px -20px oklch(0.2 0.01 90 / 0.3); }
+.frame[data-w="390"] { border-radius: 28px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Session · Reader</h1>
+  <span class="label">Start in</span>
+  <div class="seg" data-key="state">
+    <button data-val="needs">Needs you</button>
+    <button data-val="running">Running</button>
+    <button data-val="failed">Failed</button>
+    <button data-val="done">Merged</button>
+  </div>
+  <span class="label">Width</span>
+  <div class="seg" data-key="w">
+    <button data-val="1440">1440</button>
+    <button data-val="390">390</button>
+  </div>
+  <div class="seg"><button id="tokens" aria-pressed="false">Tokens<kbd>T</kbd></button></div>
+  <span class="note">Press ? inside for shortcuts · D opens the review</span>
+</div>
+<div class="stage"><iframe class="frame" title="Session prototype"></iframe></div>
+<script>
+const q = new URLSearchParams(location.hash.slice(1));
+const s = { state: q.get("state") || "needs", w: q.get("w") || "1440" };
+const frame = document.querySelector(".frame");
+const stage = document.querySelector(".stage");
+const tokens = document.getElementById("tokens");
+
+function fit() {
+  const w = +s.w, h = w === 390 ? 844 : 900;
+  frame.width = w; frame.height = h; frame.dataset.w = w;
+  const scale = Math.min(1, (stage.clientWidth - 32) / w, (stage.clientHeight - 32) / h);
+  frame.style.transform = `translateX(-50%) scale(${scale})`;
+}
+function load() {
+  frame.src = `session.html?state=${s.state}`;
+  location.hash = new URLSearchParams(s).toString();
+  document.querySelectorAll(".seg[data-key]").forEach((g) =>
+    g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.val === s[g.dataset.key]))));
+  tokens.setAttribute("aria-pressed", "false");
+  fit();
+}
+function set(k, v) { if (s[k] !== v) { s[k] = v; load(); } }
+document.querySelectorAll(".seg[data-key]").forEach((g) => g.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) set(g.dataset.key, b.dataset.val); }));
+tokens.addEventListener("click", () => {
+  const on = tokens.getAttribute("aria-pressed") !== "true";
+  tokens.setAttribute("aria-pressed", String(on));
+  frame.contentWindow.postMessage({ tokens: on }, "*");
+});
+addEventListener("message", (e) => { if (e.data && e.data.tokens === false) tokens.setAttribute("aria-pressed", "false"); });
+addEventListener("resize", fit);
+load();
+</script>
+</body>
+</html>
