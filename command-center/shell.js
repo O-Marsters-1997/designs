@@ -1,5 +1,21 @@
 (() => {
   const SH = window.SHELL;
+  const THEME = ["a"].find((t) => t === new URLSearchParams(location.search).get("theme")) || "";
+  const themed = (href) => {
+    const t = document.documentElement.dataset.theme;
+    if (!href || /^(#|[a-z]+:)/.test(href) || (!t && !href.includes("theme="))) return href;
+    const u = new URL(href, location.href);
+    if (t) u.searchParams.set("theme", t); else u.searchParams.delete("theme");
+    return u.href;
+  };
+  if (THEME) {
+    document.documentElement.dataset.theme = THEME;
+    document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="themes.css">');
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[href]");
+    if (a) a.setAttribute("href", themed(a.getAttribute("href")));
+  }, true);
   const PHONE = matchMedia("(max-width: 640px)").matches;
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -45,6 +61,33 @@
     branch: '<circle cx="5" cy="4" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="11" cy="6" r="1.5"/><path d="M5 5.5v5M11 7.5c0 2-2 2.5-6 3"/>',
     alert: '<path d="M8 2.5l6 10.5H2z"/><path d="M8 7v2.5M8 11.2v.1"/>',
     refresh: '<path d="M13 4.5V7.5H10"/><path d="M12.6 7.5A5 5 0 103 8"/>',
+    file: '<path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/>',
+    filemd: '<path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/><path d="M6 8.5h4M6 10.5h3"/>',
+    filecode: '<path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/><path d="M7 8.5l-1 1.25L7 11M9 8.5l1 1.25L9 11"/>',
+    files: '<path d="M5.5 4.5V2.5h4.5l3 3v6.5h-2"/><path d="M3 4.5h5l2.5 2.5v6.5H3z"/>',
+    changes: '<circle cx="4.5" cy="4" r="1.5"/><circle cx="11.5" cy="12" r="1.5"/><path d="M4.5 5.5v3a2 2 0 002 2h3.5M11.5 10.5v-3a2 2 0 00-2-2H6"/>',
+    checks: '<path d="M2.5 4.5l1.5 1.5 2.5-3M2.5 11l1.5 1.5 2.5-3M8.5 4.5h5M8.5 11h5"/>',
+    details: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/>',
+    wrench: '<path d="M10.6 3.7a3 3 0 00-3.7 3.9l-3.5 3.5a1.2 1.2 0 001.7 1.7l3.5-3.5a3 3 0 003.9-3.7l-1.6 1.6-1.3-.3-.3-1.3z"/>',
+    plug: '<path d="M6 2.5v3M10 2.5v3M4.5 5.5h7v2a3.5 3.5 0 01-7 0zM8 11v2.5"/>',
+    terminal: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M4.5 6.5L6.5 8l-2 1.5M8 10h3"/>',
+    brain: '<path d="M8 3.5v9M8 3.5a2 2 0 00-3.5 1.2A2 2 0 003.3 8a2 2 0 001.2 3.2A2 2 0 008 12.5M8 3.5a2 2 0 013.5 1.2A2 2 0 0112.7 8a2 2 0 01-1.2 3.2A2 2 0 018 12.5"/>',
+    pencil: '<path d="M10.5 3l2.5 2.5-7 7H3.5V10z"/><path d="M9 4.5L11.5 7"/>',
+    code: '<path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/>',
+    eye: '<path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+    outline: '<path d="M5.5 4h8M7.5 8h6M7.5 12h6M2.5 4h.01M4.5 8h.01M4.5 12h.01"/>',
+    copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 00-1-1h-6a1 1 0 00-1 1v6a1 1 0 001 1h2"/>',
+    ignored: '<circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/>',
+    mic: '<rect x="6" y="2" width="4" height="8" rx="2"/><path d="M3.5 8a4.5 4.5 0 009 0M8 12.5v1.5"/>',
+    settings: '<path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/>',
+    machine: '<rect x="2.5" y="3" width="11" height="4" rx="1"/><rect x="2.5" y="9" width="11" height="4" rx="1"/><path d="M5 5h.01M5 11h.01"/>',
+    agent: '<rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 5V2.5M6 9h.01M10 9h.01"/>',
+    bell: '<path d="M4 11V7.5a4 4 0 018 0V11l1 1.5H3z"/><path d="M6.5 13.5a1.5 1.5 0 003 0"/>',
+    gauge: '<path d="M2.5 11a5.5 5.5 0 0111 0"/><path d="M8 11l2.5-3"/>',
+    user: '<circle cx="8" cy="6" r="2.5"/><path d="M3 13.5a5 5 0 0110 0"/>',
+    puzzle: '<path d="M3 6h2.5a1.5 1.5 0 013 0H11v2.5a1.5 1.5 0 010 3V14H3z"/>',
+    brush: '<path d="M13.5 2.5L8 8"/><path d="M8 8c-2-1-4 0-4 2 0 1-1 2-1.5 2.5 2 .5 5 0 5.5-2.5z"/>',
+    tree: '<path d="M3 3v10M3 5.5h4M3 10.5h4"/><rect x="7" y="4" width="6" height="3" rx="1"/><rect x="7" y="9" width="6" height="3" rx="1"/>',
   };
   const icon = (n, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 16 16" aria-hidden="true">${ICONS[n] || ""}</svg>`;
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -105,7 +148,7 @@
     const sc = SH.scopes.find((s) => s.id === scope);
     const groups = railGroups().map((g) => `<section class="rg" data-group="${g.key}" data-collapsed="${!!g.collapsed}">
         <button class="rg-head" data-act="rg" aria-expanded="${!g.collapsed}">${glyph(g.glyph, g.word, { hide: true })}<span class="rg-word">${esc(g.word)}</span><span class="rg-count">${g.count}</span>${icon("chevron", "rg-chev")}</button>
-        <div class="fold"><ul>${g.rows.map((r) => railRow(r, g)).join("") || `<li class="rg-empty">Nothing ${g.key === "needs" ? "needs you" : g.word.toLowerCase()} in ${esc(sc.name)}</li>`}</ul></div></section>`).join("");
+        <div class="fold"><ul>${g.rows.map((r) => railRow(r, g)).join("") || `<li class="rg-empty">Nothing ${g.key === "needs" ? "needs you" : g.word.toLowerCase()} in ${esc(sc.name)}</li>`}${g.key === "done" ? `<li><a class="rg-all" href="tickets.html?filter=done">See all done →</a></li>` : ""}</ul></div></section>`).join("");
     return `<div class="rail-top">
         <button class="scope" data-act="scope" aria-haspopup="menu" aria-expanded="false" title="Scope  ⌘0–⌘3"><span class="brand-mark" aria-hidden="true"></span><span class="scope-name">${esc(sc.name)}</span>${icon("down", "scope-chev")}</button>
         <button class="icon-btn rail-collapse" data-act="railcollapse" aria-label="Collapse the rail" title="Collapse the rail  [">${icon("rail")}</button>
@@ -228,7 +271,7 @@
   function palPick(i) {
     const x = SH.palette[i];
     closeModal();
-    if (x.href) location.href = x.href;
+    if (x.href) location.href = themed(x.href);
     else toast(`Opens ${x.title}`);
   }
 
@@ -345,7 +388,7 @@
       if (chord === "g") {
         chord = "";
         const to = GO[e.key.toLowerCase()];
-        if (to) { e.preventDefault(); location.href = to; }
+        if (to) { e.preventDefault(); location.href = themed(to); }
         return;
       }
       const k = e.key;
@@ -356,7 +399,7 @@
       if (k === "g") { chord = "g"; setTimeout(() => { chord = ""; }, 900); return; }
       if (k === "[") return setRail(app.dataset.rail === "glyphs" ? "full" : "glyphs");
       if (k === "t") return showTokens(!$(".tokens"));
-      if (k === "c") { location.href = "feature.html?launch=1"; return; }
+      if (k === "c") { location.href = themed("feature.html?launch=1"); return; }
       if (k === "j" || k === "k") {
         const rows = $$(".rr").filter((r) => r.offsetParent);
         const i = rows.findIndex((r) => r.classList.contains("is-focus"));
@@ -374,7 +417,7 @@
   }
 
   window.CC = {
-    PHONE, REDUCE, icon, esc, md, glyph, kbd, $, $$, later, store, params: qs,
+    PHONE, REDUCE, THEME, themed, icon, esc, md, glyph, kbd, $, $$, later, store, params: qs,
     get scope() { return scope; },
     boot, paintRail, toast, openModal, closeModal, openPop, closePop, confirm, palette, keySheet, showTokens,
   };

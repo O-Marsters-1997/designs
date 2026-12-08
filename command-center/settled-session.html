@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settled ticket page (prototype, issue 1667)</title>
+<style>
+:root {
+  --canvas: oklch(0.99 0.005 90); --raised: oklch(0.998 0.002 90); --surface-2: oklch(0.955 0.005 90);
+  --fg: oklch(0.23 0.005 90); --fg-2: oklch(0.39 0.005 90); --muted: oklch(0.51 0.005 90); --meta: oklch(0.555 0.005 90);
+  --border-soft: oklch(0.94 0.005 90); --done: oklch(0.6 0.14 155);
+  --shadow: 0 0 0 1px oklch(0.92 0.005 90), 0 1px 2px oklch(0.2 0 0 / 0.06);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; }
+.mono { font-family: ui-monospace, monospace; }
+header { display: flex; align-items: center; gap: 12px; padding: 8px 32px; min-height: 48px; }
+header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+.sub { font: 12px ui-monospace, monospace; color: var(--meta); padding: 0 32px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--done); margin-right: 6px; }
+main { max-width: 720px; margin: 0 auto; padding: 36px 32px 24px; display: flex; flex-direction: column; gap: 18px; }
+.card { background: var(--raised); border-radius: 12px; box-shadow: var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.row .age { margin-left: auto; font: 12px ui-monospace, monospace; color: var(--meta); }
+dl { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+dl div { background: var(--surface-2); border-radius: 10px; padding: 8px 12px; }
+dt { font-size: 12px; color: var(--muted); }
+dd { margin: 0; font: 600 15px ui-monospace, monospace; }
+.msg { color: var(--fg-2); line-height: 1.6; }
+.foot { display: flex; align-items: center; border-top: 1px solid var(--border-soft); padding-top: 10px; font-size: 13px; color: var(--muted); }
+.foot .right { margin-left: auto; }
+.bubble { align-self: flex-end; background: var(--surface-2); border-radius: 12px; padding: 8px 12px; max-width: 80%; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<header><h1>Result card per run</h1><span><span class="dot"></span>Merged</span></header>
+<div class="sub">acme/web #205 / issue-205/result-card</div>
+<main>
+  <section class="card" aria-label="Settled summary">
+    <div class="row"><b><span class="dot"></span>Merged</b><a class="mono" href="#">#212</a><span class="age">Settled 3d ago</span></div>
+    <dl><div><dt>Launch to merge</dt><dd>3h 20m</dd></div><div><dt>Pushes to green</dt><dd>1</dd></div><div><dt>Cost</dt><dd>$2.10</dd></div></dl>
+  </section>
+  <section class="card"><b>Run 1</b>
+    <div class="msg">Opened PR #212. The loop now drains queued follow-ups when a run ends.</div>
+    <div class="foot"><a class="mono" href="#">#212</a><span class="right">Show transcript &#9656;</span></div>
+  </section>
+  <div class="bubble">Address the review comment on the composer copy.</div>
+  <section class="card"><b>Run 2</b>
+    <div class="msg">Reworded the composer copy as asked.</div>
+    <div class="foot"><span class="right">Transcript expired: the log is no longer kept</span></div>
+  </section>
+</main>
+</body>
+</html>

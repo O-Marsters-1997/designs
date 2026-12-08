@@ -19,6 +19,7 @@
     foot: [
       { id: "activity", label: "Activity", href: "activity.html", icon: "activity", key: "G A", aside: "2 in progress" },
       { id: "logs", label: "Logs", href: "logs.html", icon: "log", key: "G L" },
+      { id: "settings", label: "Settings", href: "settings.html", icon: "settings", key: "⌘ ," },
     ],
 
     limits: [

@@ -58,6 +58,273 @@
   const st = () => F.states[S.state] || F.states.running;
   const live = () => S.state === "running";
 
+  const ORCA = !!CC.THEME;
+  const OR = window.ORCA;
+  S.ft = { open: new Set(["apps", "apps/server", "apps/server/internal", "apps/server/internal/loop", "docs", "docs/adr"]), q: "", mode: "names" };
+  S.view = ORCA && params.get("file") ? { path: params.get("file"), mode: params.get("view") || "" } : null;
+  if (ORCA && !PHONE && S.mode !== "review") { S.panel = true; S.tab = "files"; }
+
+  const pathFile = (p) => F.diff.files.find((x) => x.path === p);
+  const statusOf = (p) => { const f = pathFile(p); return f ? (f.hunks[0].rows.every((r) => r.k === "+") ? "A" : "M") : ""; };
+  const langOf = (p) => ({ go: "go", ts: "ts", tsx: "ts", js: "ts", sql: "sql", md: "md", yml: "yml", json: "ts" })[p.split(".").pop()] || "";
+  const KW = {
+    go: new Set("break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false err string int bool error".split(" ")),
+    ts: new Set("as async await break case const default else export extends false for from function if import interface let new null return switch true type undefined props".split(" ")),
+    sql: new Set("add alter and as begin by column commit create default exists from if in index insert into key not null on or primary references select set table timestamptz text bigint bigserial uuid jsonb unique update values where lock_timeout".split(" ")),
+  };
+
+  function hl(text, lang) {
+    const s = String(text).replace(/\t/g, "    ");
+    if (lang === "md") return /^#{1,6} /.test(s) ? `<span class="hl-k">${esc(s)}</span>` : esc(s);
+    const kw = KW[lang];
+    if (!kw) return esc(s);
+    const re = lang === "sql"
+      ? /(--.*$)|('(?:[^'\\]|\\.)*')|\b(\d+)\b|\b([A-Za-z_]\w*)\b/g
+      : /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_]\w*)\b/g;
+    let out = "", i = 0, m;
+    while ((m = re.exec(s))) {
+      out += esc(s.slice(i, m.index));
+      i = re.lastIndex;
+      const [w, c, str, num, id] = m;
+      const cls = c ? "c" : str ? "s" : num ? "n" : kw.has(lang === "sql" ? id.toLowerCase() : id) ? "k" : s[i] === "(" ? "f" : /^[A-Z]/.test(id) && lang !== "sql" ? "t" : "";
+      out += cls ? `<span class="hl-${cls}">${esc(w)}</span>` : esc(w);
+    }
+    return out + esc(s.slice(i));
+  }
+
+  function sourceOf(path) {
+    if (OR.files[path]) return { lang: langOf(path), lines: OR.files[path].replace(/\n$/, "").split("\n").map((text, i) => ({ n: i + 1, text })) };
+    const f = pathFile(path);
+    if (!f) return null;
+    const lines = [];
+    let next = 1, del = false;
+    f.hunks.forEach((h) => {
+      const first = h.rows.find((r) => r.new !== "");
+      if (first && first.new > next) lines.push({ gap: first.new - next, from: next });
+      h.rows.forEach((r) => {
+        if (r.new === "") { del = true; return; }
+        lines.push({ n: r.new, text: r.text, add: r.k === "+", delBefore: del });
+        del = false;
+        next = r.new + 1;
+      });
+    });
+    return { lang: langOf(path), lines };
+  }
+
+  function mdRender(src) {
+    const inline = (s) => esc(s)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="#" data-act="toast" data-toast="Opens $2">$1</a>');
+    const lines = src.split("\n");
+    let html = "", i = 0;
+    while (i < lines.length) {
+      const l = lines[i];
+      const fence = l.match(/^```(\w*)/);
+      if (fence) {
+        const body = [];
+        while (++i < lines.length && !lines[i].startsWith("```")) body.push(lines[i]);
+        i++;
+        html += `<pre class="md-code"><code>${body.map((b) => hl(b, fence[1])).join("\n")}</code></pre>`;
+        continue;
+      }
+      const h = l.match(/^(#{1,3}) (.*)/);
+      if (h) { html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`; i++; continue; }
+      const list = l.match(/^(- |\d+\. )/);
+      if (list) {
+        const tag = list[1] === "- " ? "ul" : "ol";
+        const items = [];
+        while (i < lines.length && /^(- |\d+\. )/.test(lines[i])) items.push(lines[i++].replace(/^(- |\d+\. )/, ""));
+        html += `<${tag}>${items.map((x) => `<li>${inline(x)}</li>`).join("")}</${tag}>`;
+        continue;
+      }
+      if (l.startsWith("> ")) { html += `<blockquote>${inline(l.slice(2))}</blockquote>`; i++; continue; }
+      if (!l.trim()) { i++; continue; }
+      const para = [];
+      while (i < lines.length && lines[i].trim() && !/^(#|- |\d+\. |> |```)/.test(lines[i])) para.push(lines[i++]);
+      html += `<p>${inline(para.join(" "))}</p>`;
+    }
+    return html;
+  }
+
+  const VERB_ICON = { Read: "file", Edit: "pencil", Ran: "terminal", Search: "search" };
+
+  function outBlock(r) {
+    let body, n, open = "";
+    const df = pathFile(r.target);
+    if (OR.outputs[r.target]) {
+      body = esc(OR.outputs[r.target]);
+      n = OR.outputs[r.target].split("\n").length;
+    } else if (r.verb === "Edit" && df) {
+      const rows = df.hunks.flatMap((h) => h.rows);
+      body = rows.map((x) => `<span class="o-${x.k === "+" ? "a" : x.k === "-" ? "d" : "c"}">${x.k === " " ? " " : x.k === "-" ? "−" : "+"} ${hl(x.text, langOf(r.target))}</span>`).join("");
+      n = rows.length;
+      open = r.target;
+    } else if (sourceOf(r.target)) {
+      const src = sourceOf(r.target);
+      body = src.lines.filter((x) => !x.gap).map((x) => `<span class="o-c"><i>${x.n}</i>${hl(x.text, src.lang)}</span>`).join("");
+      n = src.lines.length;
+      open = r.target;
+    } else {
+      body = esc(r.verb === "Read" ? `Read ${r.target.split("/").pop()} into context.` : "Finished with no output.");
+      n = 1;
+    }
+    const more = n > 9 ? `<button class="ot-more" data-act="otmore">Show full output</button>` : "";
+    const link = open ? `<button class="ot-open" data-act="ft" data-path="${esc(open)}" data-mode="${r.verb === "Edit" ? "diff" : "source"}">${icon("files")}Open in the side panel</button>` : "";
+    return `<div class="ot-out" data-full="${n <= 9}"><pre class="mono">${body}</pre></div><div class="ot-acts">${more}${link}</div>`;
+  }
+
+  function orcaRow(r, fresh = false) {
+    return `<div class="ot${r.failed ? " is-failed" : ""}${fresh ? " is-fresh" : ""}" data-open="false">
+      <button class="ot-head" data-act="ot" aria-expanded="false">${icon(VERB_ICON[r.verb] || "wrench", "ot-ic")}<span class="ot-verb">${esc(r.verb)}</span><span class="ot-target mono">${esc(r.target)}</span>${r.meta ? `<span class="ot-meta mono">${esc(r.meta)}</span>` : ""}${r.failed ? glyph("failed", "Failed", { hide: true }) : ""}${icon("chevron", "ot-chev")}</button>
+      <div class="fold"><div>${outBlock(r)}</div></div></div>`;
+  }
+
+  function orcaGroup(g) {
+    const open = !!g.live;
+    const tail = g.live ? glyph("running", "Running", { hide: true, spin: true }) : g.rows.some((r) => r.failed) ? glyph("failed", "One failed", { hide: true }) : icon("check", "tg-ok");
+    return `<div class="tg og" data-open="${open}"${g.live ? " data-live" : ""}>
+      <button class="tg-head" data-act="tg" aria-expanded="${open}">${icon("wrench", "tg-ic")}<span class="tg-sum">${esc(g.summary)}</span>${tail}</button>
+      <div class="fold"><div class="tg-rows">${g.rows.map((r) => orcaRow(r)).join("")}</div></div></div>`;
+  }
+
+  function worked(id, label, dur, items, finalHtml = "", foot = "") {
+    return `<div class="rc wk" id="${id}" data-open="false">
+      <button class="wk-head rc-toggle" data-act="rc" aria-expanded="false"><span>Worked for ${esc(dur)}</span>${icon("down", "rc-chev")}<span class="wk-label">${esc(label)}</span></button>
+      <div class="fold"><div class="run-body">${items.map(item).join("")}</div></div>
+      ${finalHtml}${foot}</div>`;
+  }
+
+  function orcaRun2() {
+    const r2 = F.run2, end = r2.endings[S.ending] || [];
+    if (S.ending === "running") {
+      return `<div class="run wk is-live" id="run2"><div class="wk-head">${glyph("running", "Working", { hide: true, spin: true })}<span>Working for ${esc(SHELL.rail.current.trail.running.text)}</span><span class="wk-label">${esc(r2.label)}</span></div>
+        <div class="run-body">${r2.items.concat(end).map(item).join("")}</div></div>`;
+    }
+    const finals = end.filter((x) => x.kind === "prose");
+    return worked("run2", r2.label, r2.card.duration, r2.items.concat(end.filter((x) => x.kind !== "prose")), finals.map(item).join(""));
+  }
+
+  function filesTree() {
+    if (S.ft.q) {
+      const q = S.ft.q.toLowerCase();
+      const all = [];
+      const walk = (n, pre) => { const p = pre ? `${pre}/${n.name}` : n.name; if (n.children) n.children.forEach((c) => walk(c, p)); else all.push(p); };
+      OR.tree.forEach((n) => walk(n, ""));
+      if (S.ft.mode === "contents") {
+        const hits = [];
+        all.forEach((p) => (sourceOf(p)?.lines || []).forEach((l) => { if (l.text && l.text.toLowerCase().includes(q)) hits.push({ p, l }); }));
+        if (!hits.length) return `<p class="ft-empty">No file contains “${esc(S.ft.q)}”.</p>`;
+        return hits.slice(0, 40).map(({ p, l }) => `<button class="ft-hit" data-act="ft" data-path="${esc(p)}" data-mode="source"><span class="ft-hit-path mono">${esc(p)}<i>:${l.n}</i></span><span class="ft-hit-line mono">${esc(l.text.trim())}</span></button>`).join("");
+      }
+      const hits = all.filter((p) => p.toLowerCase().includes(q));
+      if (!hits.length) return `<p class="ft-empty">No file name matches “${esc(S.ft.q)}”.</p>`;
+      return hits.map((p) => ftRow({ name: p.split("/").pop() }, p, 0, p.split("/").slice(0, -1).join("/"))).join("");
+    }
+    let html = "";
+    const walk = (n, pre, depth) => {
+      const p = pre ? `${pre}/${n.name}` : n.name;
+      html += ftRow(n, p, depth);
+      if (n.children && S.ft.open.has(p)) n.children.forEach((c) => walk(c, p, depth + 1));
+    };
+    OR.tree.forEach((n) => walk(n, "", 0));
+    return html;
+  }
+
+  function ftRow(n, p, depth, hint = "") {
+    const dir = !!n.children;
+    const changed = dir ? F.diff.files.some((f) => f.path.startsWith(`${p}/`)) : statusOf(p);
+    const ic = dir ? "folder" : p.endsWith(".md") ? "filemd" : /\.(go|tsx?|sql|js)$/.test(p) ? "filecode" : "file";
+    const mark = n.ignored ? icon("ignored", "ft-ign") : dir ? (changed ? '<span class="ft-dot" aria-label="Has changes"></span>' : "") : changed ? `<span class="ft-st" data-st="${changed}" aria-label="${changed === "A" ? "Added" : "Modified"}">${changed}</span>` : "";
+    const cur = S.view && S.view.path === p ? ' aria-current="true"' : "";
+    return `<button class="ft-row${n.ignored ? " is-ignored" : ""}${changed && !n.ignored ? " is-changed" : ""}" data-act="ft" data-path="${esc(p)}"${dir ? ` aria-expanded="${S.ft.open.has(p)}"` : ""}${cur} style="--d:${depth}">
+      <span class="ft-chev">${dir ? icon("chevron") : ""}</span>${icon(ic, "ft-ic")}<span class="ft-name">${esc(n.name)}${hint ? `<i>${esc(hint)}</i>` : ""}</span>${mark}</button>`;
+  }
+
+  function codeView(src) {
+    return `<div class="cv" role="table" aria-label="Source">${src.lines.map((l) => l.gap
+      ? `<div class="cv-gap">${icon("expand")}${l.gap} unchanged ${l.gap === 1 ? "line" : "lines"}</div>`
+      : `<div class="cv-ln${l.add ? " is-add" : ""}${l.delBefore ? " is-delb" : ""}" id="cv-${l.n}"><span class="cv-n">${l.n}</span><span class="cv-t">${hl(l.text, src.lang) || " "}</span></div>`).join("")}</div>`;
+  }
+
+  function diffView(f) {
+    const lang = langOf(f.path);
+    return `<div class="cv cv-diff">${f.hunks.map((h) => `<div class="cv-hunk mono">${esc(h.head)}</div>${h.rows.map((r) => `<div class="cv-ln${r.k === "+" ? " is-add" : r.k === "-" ? " is-del" : ""}"><span class="cv-n">${r.old}</span><span class="cv-n">${r.new}</span><span class="cv-k">${r.k === " " ? "" : r.k === "-" ? "−" : "+"}</span><span class="cv-t">${hl(r.text, lang) || " "}</span></div>`).join("")}`).join("")}</div>`;
+  }
+
+  function viewer() {
+    const v = S.view, src = sourceOf(v.path), df = pathFile(v.path), isMd = v.path.endsWith(".md");
+    const modes = [...(isMd && src ? [["preview", "eye", "Preview"]] : []), ...(src ? [["source", "code", "Source"]] : []), ...(df ? [["diff", "changes", "Changes"]] : [])];
+    const mode = modes.some((m) => m[0] === v.mode) ? v.mode : modes[0]?.[0];
+    const parts = v.path.split("/");
+    const st = statusOf(v.path);
+    const body = !mode
+      ? `<div class="vw-empty">${icon("file")}<b>${esc(parts.at(-1))}</b><span>This file isn’t part of the session fixture, so there’s nothing to show. Try a changed file or a markdown doc.</span></div>`
+      : mode === "preview" ? `<article class="mdv">${mdRender(OR.files[v.path])}</article>`
+      : mode === "diff" ? diffView(df) : codeView(src);
+    const meta = mode === "diff" ? `<span class="diffstat mono"><span class="add">${df.add}</span> <span class="del">${df.del}</span></span>` : src ? `<span class="vw-lines">${src.lines.filter((l) => !l.gap).length} lines</span>` : "";
+    return `<div class="vw-bar">
+        ${icon(parts.at(-1).endsWith(".md") ? "filemd" : "filecode", "vw-ic")}
+        <span class="vw-path mono" title="${esc(v.path)}"><b>${esc(parts.at(-1))}</b><span class="df-dir">${esc(parts.slice(0, -1).join("/"))}</span></span>
+        ${st ? `<span class="ft-st" data-st="${st}">${st}</span>` : ""}
+        <div class="vw-modes" role="group" aria-label="View">${modes.map(([id, ic, label]) => `<button class="icon-btn" data-act="vwmode" data-mode="${id}" aria-pressed="${mode === id}" aria-label="${label}" title="${label}">${icon(ic)}</button>`).join("")}</div>
+        <button class="icon-btn" data-act="vwclose" aria-label="Close the file" title="Close  Esc">${icon("close")}</button>
+      </div>
+      <div class="vw-sub">${meta}<span class="spacer"></span><button class="btn btn-quiet" data-act="toast" data-toast="Copied ${esc(v.path)}">${icon("copy")}Copy path</button><button class="btn btn-quiet" data-act="toast" data-toast="Opens ${esc(parts.at(-1))} in VS Code">${icon("external")}Open in editor</button></div>
+      <div class="vw-body" data-mode="${mode || "empty"}">${body}</div>`;
+  }
+
+  function changesPane() {
+    const d = F.diff;
+    return `<div class="pn-section"><h3>${d.total.files}<span class="h-aside diffstat mono"><span class="add">${d.total.add}</span> <span class="del">${d.total.del}</span></span></h3>
+      <div class="chg">${fileOrder.map((id) => {
+        const f = fileById[id], st = statusOf(f.path);
+        return `<button class="chg-row" data-act="ft" data-path="${esc(f.path)}" data-mode="diff"${S.view?.path === f.path ? ' aria-current="true"' : ""}><span class="ft-st" data-st="${st}">${st}</span><span class="df-path mono"><b>${esc(f.name)}</b><span class="df-dir">${esc(f.dir)}</span></span>${f.protected ? icon("shield", "chg-shield") : ""}<span class="diffstat mono"><span class="add">${f.add}</span> <span class="del">${f.del}</span></span></button>`;
+      }).join("")}</div>
+      <button class="btn btn-secondary pn-cta" data-act="review">Open the review${kbd("D")}</button></div>`;
+  }
+
+  function checksPane() {
+    const checks = (S.state === "failed" ? F.checks.failed : []).concat(F.checks.base);
+    return `<div class="pn-section"><h3>CI on #${F.session.pr.number}<span class="h-aside">${checks.filter((c) => c.glyph === "done").length} of ${checks.length} passed</span></h3>
+      <table class="tbl"><tbody>${checks.map((c) => `<tr><td>${glyph(c.glyph, c.word)}</td><td>${esc(c.name)}</td><td class="muted">${esc(c.attempt)}</td><td class="num">${esc(c.time)}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+
+  function paintDrawer() {
+    app.dataset.viewer = S.view ? "on" : "off";
+    $(".drawer").innerHTML = S.view ? viewer() : "";
+    $$(".ft-row, .chg-row").forEach((r) => {
+      if (S.view && r.dataset.path === S.view.path) r.setAttribute("aria-current", "true");
+      else r.removeAttribute("aria-current");
+    });
+  }
+
+  function orcaPanel() {
+    requestAnimationFrame(paintDrawer);
+    const tabs = [["files", "files", "Files"], ["diff", "changes", "Changes"], ["checks", "checks", "Checks"], ["overview", "details", "Details"]];
+    const titles = { files: OR.repo, diff: "Changes", checks: "Checks", overview: "Details" };
+    const tools = S.tab === "files"
+      ? `<button class="icon-btn" data-act="ftcollapse" aria-label="Collapse all folders" title="Collapse all">${icon("outline")}</button><button class="icon-btn" data-act="toast" data-toast="File tree refreshed" aria-label="Refresh">${icon("refresh")}</button>`
+      : "";
+    const pane = S.tab === "files"
+      ? `<div class="ft-tools"><div class="seg2" role="group" aria-label="Search by">${["names", "contents"].map((m) => `<button data-act="ftmode" data-mode="${m}" aria-pressed="${S.ft.mode === m}">${m === "names" ? "Names" : "Contents"}</button>`).join("")}</div>
+          <label class="ft-find">${icon("filter")}<span class="sr">${S.ft.mode === "names" ? "Find files" : "Search in files"}</span><input id="ft-q" placeholder="${S.ft.mode === "names" ? "Find files" : "Search in files"}" value="${esc(S.ft.q)}" autocomplete="off"></label></div>
+          <div class="ft-list">${filesTree()}</div>`
+      : S.tab === "diff" ? changesPane() : S.tab === "checks" ? checksPane() : overview();
+    return `<div class="sheet-grip" aria-hidden="true"></div>
+      <div class="pn-rail" role="tablist" aria-label="Side panel">${tabs.map(([id, ic, label]) => `<button role="tab" class="pr-tab" data-act="tab" data-tab="${id}" aria-selected="${S.tab === id}" aria-label="${label}" title="${label}">${icon(ic)}${id === "diff" ? `<span class="pr-badge">${F.diff.files.length}</span>` : ""}</button>`).join("")}
+        <button class="icon-btn pn-close" data-act="panel" aria-label="Close the side panel" title="Close  \\">${icon("panel")}</button></div>
+      <div class="pn-head"><b>${esc(titles[S.tab])}</b>${tools}</div>
+      <div class="pn-body pn-orca">${pane}</div>`;
+  }
+
+  function openFile(path, mode = "") {
+    S.view = { path, mode };
+    if (!S.panel) { S.panel = true; app.dataset.panel = "open"; paint("header", "panel"); }
+    paintDrawer();
+  }
+
   function railView() {
     const groups = structuredClone(SHELL.rail.groups);
     const cur = SHELL.rail.current;
@@ -81,10 +348,12 @@
   }
 
   function toolRow(r, fresh = false) {
+    if (ORCA) return orcaRow(r, fresh);
     return `<div class="tr${r.failed ? " is-failed" : ""}${fresh ? " is-fresh" : ""}">${r.failed ? glyph("failed", "Failed", { hide: true }) : ""}<span class="tr-verb">${esc(r.verb)}</span><span class="tr-target mono">${esc(r.target)}</span>${r.meta ? `<span class="tr-meta mono">${esc(r.meta)}</span>` : ""}</div>`;
   }
 
   function group(g) {
+    if (ORCA) return orcaGroup(g);
     const open = !!g.live;
     const lead = g.live ? glyph("running", "Running", { hide: true, spin: true }) : icon("chevron", "tg-chev");
     const tail = g.live ? "" : `<div class="tg-tail">${g.rows.slice(-2).map((r) => toolRow(r)).join("")}</div>`;
@@ -103,6 +372,10 @@
   }
 
   function resultCard(id, label, c, items) {
+    if (ORCA) {
+      return worked(id, label, c.duration, items, `<p class="prose">${md(c.final)}</p>`,
+        `<div class="wk-foot"><span class="diffstat mono"><span class="add">${c.diffstat.add}</span> <span class="del">${c.diffstat.del}</span></span><span>${c.files}</span><span>${c.toolCalls}</span><span>${c.cost}</span><a href="#" class="pr-chip" data-act="toast" data-toast="Opens PR #${F.session.pr.number} on GitHub">${icon("pr")}<span>#${F.session.pr.number}</span></a></div>`);
+    }
     return `<div class="rc" id="${id}" data-open="false">
       <div class="rc-top"><span class="rc-label">${label}</span>${glyph("done", "Done")}<span class="rc-meta">${c.duration} · ${c.toolCalls} · ${c.cost}</span></div>
       <p class="rc-final">${md(c.final)}</p>
@@ -138,6 +411,7 @@
     const r2 = F.run2;
     const run2 = S.run2Folded
       ? resultCard("run2", r2.label, r2.card, r2.items.concat(r2.endings.running.map((g) => ({ ...g, live: false, summary: "Ran tests, edited 1 file" }))))
+      : ORCA ? orcaRun2()
       : `<div class="run" id="run2"><div class="run-mark"><span>${r2.label}</span></div>${r2.items.map(item).join("")}${(r2.endings[S.ending] || []).map(item).join("")}</div>`;
     const replies = S.replies.map((r) => bubble(r)).join("");
     const run3 = S.run3
@@ -169,6 +443,22 @@
 
   function renderComposer() {
     const chip = S.chip ? `<div class="cm-chip"><span>${esc(S.chip.label)}</span><b>${esc(S.chip.title)}</b><button type="button" class="icon-btn" data-act="unchip" aria-label="Clear">${icon("close")}</button></div>` : "";
+    if (ORCA) {
+      const s = F.session;
+      return `<form class="composer oc">
+        ${chip}
+        <label class="sr" for="cm-input">Message</label>
+        <textarea id="cm-input" rows="2" placeholder="${live() ? F.composer.queuedPlaceholder : F.composer.placeholder}"></textarea>
+        <div class="cm-foot">
+          <button type="button" class="icon-btn" data-act="toast" data-toast="Attach a file or screenshot" aria-label="Attach">${icon("plus")}</button>
+          <button type="button" class="icon-btn" data-act="toast" data-toast="Permissions: edits stay inside the worktree" aria-label="Permissions">${icon("shield")}</button>
+          ${live() ? `<span class="cm-hint">${glyph("queued", "Queued", { hide: true })}${F.composer.queuedHint}</span>` : ""}
+          <span class="cm-spacer"></span>${chipBtn("model")}${chipBtn("effort")}
+          <button type="button" class="icon-btn" data-act="toast" data-toast="Dictation starts here" aria-label="Dictate">${icon("mic")}</button>
+          <button type="submit" class="send" aria-label="${live() ? "Queue" : "Send"}" disabled>${icon("send")}</button></div>
+      </form>
+      <div class="cm-status"><span>${icon("machine")}${esc(OR.machine)}</span><span>${icon("folder")}<span class="mono">${esc(s.worktree)}</span></span><span>${icon("branch")}<span class="mono">${esc(s.branch)}</span></span></div>`;
+    }
     return `<form class="composer">
       ${chip}
       <label class="sr" for="cm-input">Message</label>
@@ -228,6 +518,7 @@
   }
 
   function renderPanel() {
+    if (ORCA) return orcaPanel();
     const tab = (id, label, extra = "") => `<button role="tab" class="pn-tab" data-act="tab" data-tab="${id}" aria-selected="${S.tab === id}">${label}${extra}</button>`;
     return `<div class="sheet-grip" aria-hidden="true"></div>
       <div class="pn-tabs" role="tablist">${tab("overview", "Overview")}${tab("diff", "Diff", `<span class="tab-count">${F.diff.files.length}</span>`)}
@@ -341,7 +632,7 @@
   const app = document.getElementById("app");
   app.innerHTML = `<aside class="rail" aria-label="Navigation and sessions"></aside>
     <main class="session"><header class="sh"></header><div class="scroll"><div class="scroll-inner"></div></div><div class="dock"></div><div class="review"></div></main>
-    <div class="scrim" data-act="panel"></div><aside class="panel" aria-label="Session details"></aside>`;
+    <div class="scrim" data-act="panel"></div>${ORCA ? '<aside class="drawer" aria-label="File viewer"></aside>' : ""}<aside class="panel" aria-label="Session details"></aside>`;
   app.dataset.screen = S.screen === "rail" ? "rail" : "page";
   CC.boot({
     page: "session",
@@ -738,12 +1029,33 @@
     const actions = {
       panel: () => { S.panel = !S.panel; paint("header"); app.dataset.panel = S.panel ? "open" : "closed"; },
       tab: () => { S.tab = t.dataset.tab; paint("panel"); },
+      ot: () => { const r = t.closest(".ot"); r.dataset.open = String(r.dataset.open !== "true"); t.setAttribute("aria-expanded", r.dataset.open); },
+      otmore: () => { t.closest(".ot").querySelector(".ot-out").dataset.full = "true"; t.remove(); },
+      ft: () => {
+        const p = t.dataset.path;
+        if (t.hasAttribute("aria-expanded")) {
+          if (S.ft.open.has(p)) S.ft.open.delete(p); else S.ft.open.add(p);
+          $(".ft-list").innerHTML = filesTree();
+          $(`.ft-row[data-path="${CSS.escape(p)}"]`)?.focus();
+          return;
+        }
+        openFile(p, t.dataset.mode || "");
+      },
+      ftmode: () => { S.ft.mode = t.dataset.mode; paint("panel"); $("#ft-q").focus(); },
+      ftcollapse: () => { S.ft.open.clear(); $(".ft-list").innerHTML = filesTree(); },
+      vwmode: () => { S.view.mode = t.dataset.mode; paintDrawer(); $(`.vw-modes [data-mode="${t.dataset.mode}"]`)?.focus(); },
+      vwclose: () => {
+        const p = S.view.path;
+        S.view = null;
+        paintDrawer();
+        ($(`.ft-row[data-path="${CSS.escape(p)}"], .chg-row[data-path="${CSS.escape(p)}"]`) || $(".pr-tab[aria-selected=true]"))?.focus();
+      },
       more: () => moreMenu(t),
       chip: () => chipMenu(t),
       row: () => { if (!t.getAttribute("aria-current")) return false; app.dataset.screen = "page"; S.screen = "session"; return true; },
       home: () => { S.screen = "rail"; app.dataset.screen = "rail"; },
       tg: () => { const g = t.closest(".tg"); g.dataset.open = String(g.dataset.open !== "true"); t.setAttribute("aria-expanded", g.dataset.open); },
-      rc: () => { const c = t.closest(".rc"); c.dataset.open = String(c.dataset.open !== "true"); t.setAttribute("aria-expanded", c.dataset.open); $("span", t).textContent = c.dataset.open === "true" ? "Hide run" : "Show run"; },
+      rc: () => { const c = t.closest(".rc"); c.dataset.open = String(c.dataset.open !== "true"); t.setAttribute("aria-expanded", c.dataset.open); if (!ORCA) $("span", t).textContent = c.dataset.open === "true" ? "Hide run" : "Show run"; },
       runrow: () => {
         S.panel = false; app.dataset.panel = "closed"; paint("header");
         const c = $(`#${t.dataset.run}`);
@@ -794,6 +1106,10 @@
       $$(".rf").forEach((el) => { el.hidden = !fileById[el.dataset.file].path.toLowerCase().includes(S.rv.filter.toLowerCase()); });
       if (!$(".tree-list .tf:not([hidden])")) $(".tree-list").insertAdjacentHTML("beforeend", `<div class="tree-empty">No files match “${esc(S.rv.filter)}”.</div>`);
     }
+    if (e.target.id === "ft-q") {
+      S.ft.q = e.target.value;
+      $(".ft-list").innerHTML = filesTree();
+    }
     if (e.target.id === "raw-filter") {
       S.rawFilter = e.target.value;
       const pos = e.target.selectionStart;
@@ -806,6 +1122,7 @@
 
   function onEscape(e, typing) {
     if (typing) { e.target.blur(); return true; }
+    if (S.view) { onAct("vwclose"); return true; }
     if (S.panel) { S.panel = false; app.dataset.panel = "closed"; paint("header"); return true; }
     if (S.mode === "review") { $("[data-act=rvback]").click(); return true; }
     if (S.raw) { verb("raw"); return true; }
@@ -880,7 +1197,13 @@
   S.entering = false;
   if (S.mode === "review" && PHONE && params.get("rscreen") === "file") { S.rv.current = fileOrder[0]; showPhoneFile(); }
   if (params.has("viewed")) fileOrder.slice(0, +params.get("viewed")).forEach((fid) => markViewed(fid));
-  if (params.has("panel")) { S.panel = true; S.tab = params.get("panel") || "overview"; paint("panel", "header"); }
+  if (params.has("panel")) {
+    S.panel = true;
+    S.tab = params.get("panel") || "overview";
+    if (!ORCA && !["overview", "diff"].includes(S.tab)) S.tab = "diff";
+    app.dataset.panel = "open";
+    paint("panel", "header");
+  }
   addEventListener("load", () => document.fonts.ready.then(() => { if (S.mode === "transcript") toBottom(); }));
   runLive();
 })();

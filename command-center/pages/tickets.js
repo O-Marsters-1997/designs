@@ -1,4 +1,5 @@
 (() => {
+  if (window.HP) return;
   const V = window.VIEW.tickets;
   const { icon, esc, glyph, $, later, toast } = CC;
   const app = document.getElementById("app");
