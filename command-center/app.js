@@ -58,11 +58,10 @@
   const st = () => F.states[S.state] || F.states.running;
   const live = () => S.state === "running";
 
-  const ORCA = !!CC.THEME;
   const OR = window.ORCA;
   S.ft = { open: new Set(["apps", "apps/server", "apps/server/internal", "apps/server/internal/loop", "docs", "docs/adr"]), q: "", mode: "names" };
-  S.view = ORCA && params.get("file") ? { path: params.get("file"), mode: params.get("view") || "" } : null;
-  if (ORCA && !PHONE && S.mode !== "review") { S.panel = true; S.tab = "files"; }
+  S.view = params.get("file") ? { path: params.get("file"), mode: params.get("view") || "" } : null;
+  if (!PHONE && S.mode !== "review") { S.panel = true; S.tab = "files"; }
 
   const pathFile = (p) => F.diff.files.find((x) => x.path === p);
   const statusOf = (p) => { const f = pathFile(p); return f ? (f.hunks[0].rows.every((r) => r.k === "+") ? "A" : "M") : ""; };
@@ -347,20 +346,8 @@
       <button class="icon-btn" data-act="more" aria-label="Session actions" aria-haspopup="menu" aria-expanded="false">${icon("more")}</button>`;
   }
 
-  function toolRow(r, fresh = false) {
-    if (ORCA) return orcaRow(r, fresh);
-    return `<div class="tr${r.failed ? " is-failed" : ""}${fresh ? " is-fresh" : ""}">${r.failed ? glyph("failed", "Failed", { hide: true }) : ""}<span class="tr-verb">${esc(r.verb)}</span><span class="tr-target mono">${esc(r.target)}</span>${r.meta ? `<span class="tr-meta mono">${esc(r.meta)}</span>` : ""}</div>`;
-  }
-
-  function group(g) {
-    if (ORCA) return orcaGroup(g);
-    const open = !!g.live;
-    const lead = g.live ? glyph("running", "Running", { hide: true, spin: true }) : icon("chevron", "tg-chev");
-    const tail = g.live ? "" : `<div class="tg-tail">${g.rows.slice(-2).map((r) => toolRow(r)).join("")}</div>`;
-    return `<div class="tg" data-open="${open}"${g.live ? " data-live" : ""}>
-      <button class="tg-head" data-act="tg" aria-expanded="${open}">${lead}<span class="tg-sum">${esc(g.summary)}</span></button>
-      <div class="fold"><div class="tg-rows">${g.rows.map((r) => toolRow(r)).join("")}</div></div>${tail}</div>`;
-  }
+  const toolRow = (r, fresh = false) => orcaRow(r, fresh);
+  const group = (g) => orcaGroup(g);
   const item = (it) => (it.kind === "prose" ? `<p class="prose">${md(it.text)}</p>` : group(it));
 
   function bubble({ text, meta, kicker, queued, qi, arriving }) {
@@ -372,21 +359,8 @@
   }
 
   function resultCard(id, label, c, items) {
-    if (ORCA) {
-      return worked(id, label, c.duration, items, `<p class="prose">${md(c.final)}</p>`,
-        `<div class="wk-foot"><span class="diffstat mono"><span class="add">${c.diffstat.add}</span> <span class="del">${c.diffstat.del}</span></span><span>${c.files}</span><span>${c.toolCalls}</span><span>${c.cost}</span><a href="#" class="pr-chip" data-act="toast" data-toast="Opens PR #${F.session.pr.number} on GitHub">${icon("pr")}<span>#${F.session.pr.number}</span></a></div>`);
-    }
-    return `<div class="rc" id="${id}" data-open="false">
-      <div class="rc-top"><span class="rc-label">${label}</span>${glyph("done", "Done")}<span class="rc-meta">${c.duration} · ${c.toolCalls} · ${c.cost}</span></div>
-      <p class="rc-final">${md(c.final)}</p>
-      <div class="rc-foot">
-        <span class="diffstat mono"><span class="add">${c.diffstat.add}</span> <span class="del">${c.diffstat.del}</span></span>
-        <span class="rc-files">${c.files}</span>
-        <a href="#" class="pr-chip" data-act="toast" data-toast="Opens PR #${F.session.pr.number} on GitHub">${icon("pr")}<span>#${F.session.pr.number}</span></a>
-        <button class="rc-toggle" data-act="rc" aria-expanded="false"><span>Show run</span>${icon("chevron", "rc-chev")}</button>
-      </div>
-      <div class="fold"><div class="run-body">${items.map(item).join("")}</div></div>
-    </div>`;
+    return worked(id, label, c.duration, items, `<p class="prose">${md(c.final)}</p>`,
+      `<div class="wk-foot"><span class="diffstat mono"><span class="add">${c.diffstat.add}</span> <span class="del">${c.diffstat.del}</span></span><span>${c.files}</span><span>${c.toolCalls}</span><span>${c.cost}</span><a href="#" class="pr-chip" data-act="toast" data-toast="Opens PR #${F.session.pr.number} on GitHub">${icon("pr")}<span>#${F.session.pr.number}</span></a></div>`);
   }
 
   function rawLines() {
@@ -411,8 +385,7 @@
     const r2 = F.run2;
     const run2 = S.run2Folded
       ? resultCard("run2", r2.label, r2.card, r2.items.concat(r2.endings.running.map((g) => ({ ...g, live: false, summary: "Ran tests, edited 1 file" }))))
-      : ORCA ? orcaRun2()
-      : `<div class="run" id="run2"><div class="run-mark"><span>${r2.label}</span></div>${r2.items.map(item).join("")}${(r2.endings[S.ending] || []).map(item).join("")}</div>`;
+      : orcaRun2();
     const replies = S.replies.map((r) => bubble(r)).join("");
     const run3 = S.run3
       ? `<div class="run" id="run3"><div class="run-mark"><span>Run 3</span></div>${group({ live: true, summary: S.run3, rows: [{ verb: "Read", target: "apps/server/internal/loop/drain.go" }] })}</div>`
@@ -443,9 +416,8 @@
 
   function renderComposer() {
     const chip = S.chip ? `<div class="cm-chip"><span>${esc(S.chip.label)}</span><b>${esc(S.chip.title)}</b><button type="button" class="icon-btn" data-act="unchip" aria-label="Clear">${icon("close")}</button></div>` : "";
-    if (ORCA) {
-      const s = F.session;
-      return `<form class="composer oc">
+    const s = F.session;
+    return `<form class="composer oc">
         ${chip}
         <label class="sr" for="cm-input">Message</label>
         <textarea id="cm-input" rows="2" placeholder="${live() ? F.composer.queuedPlaceholder : F.composer.placeholder}"></textarea>
@@ -458,15 +430,6 @@
           <button type="submit" class="send" aria-label="${live() ? "Queue" : "Send"}" disabled>${icon("send")}</button></div>
       </form>
       <div class="cm-status"><span>${icon("machine")}${esc(OR.machine)}</span><span>${icon("folder")}<span class="mono">${esc(s.worktree)}</span></span><span>${icon("branch")}<span class="mono">${esc(s.branch)}</span></span></div>`;
-    }
-    return `<form class="composer">
-      ${chip}
-      <label class="sr" for="cm-input">Message</label>
-      <textarea id="cm-input" rows="1" placeholder="${live() ? F.composer.queuedPlaceholder : F.composer.placeholder}"></textarea>
-      <div class="cm-foot">${chipBtn("model")}${chipBtn("effort")}
-        ${live() ? `<span class="cm-hint">${glyph("queued", "Queued", { hide: true })}${F.composer.queuedHint}</span>` : ""}
-        <button type="submit" class="send" aria-label="${live() ? "Queue" : "Send"}" disabled>${icon("send")}</button></div>
-    </form>`;
   }
 
   function overview() {
@@ -507,23 +470,8 @@
       </div>`;
   }
 
-  function diffSummary() {
-    const d = F.diff;
-    return `<div class="pn-section"><h3>${d.total.files}<span class="h-aside diffstat mono"><span class="add">${d.total.add}</span> <span class="del">${d.total.del}</span></span></h3>
-      <ul class="dfl">${fileOrder.map((id) => {
-        const f = fileById[id];
-        return `<li>${S.rv.viewed.has(id) ? icon("check", "tick") : f.protected ? icon("shield") : icon("diff")}<span class="df-path mono"><span class="df-dir">${esc(f.dir)}</span>${esc(f.name)}</span><span class="diffstat mono"><span class="add">${f.add}</span> <span class="del">${f.del}</span></span></li>`;
-      }).join("")}</ul>
-      <button class="btn btn-secondary pn-cta" data-act="review">Open the review${kbd("D")}</button></div>`;
-  }
-
   function renderPanel() {
-    if (ORCA) return orcaPanel();
-    const tab = (id, label, extra = "") => `<button role="tab" class="pn-tab" data-act="tab" data-tab="${id}" aria-selected="${S.tab === id}">${label}${extra}</button>`;
-    return `<div class="sheet-grip" aria-hidden="true"></div>
-      <div class="pn-tabs" role="tablist">${tab("overview", "Overview")}${tab("diff", "Diff", `<span class="tab-count">${F.diff.files.length}</span>`)}
-        <button class="icon-btn pn-close" data-act="panel" aria-label="Close the details">${icon("close")}</button></div>
-      <div class="pn-body" data-show="${S.tab}"><div class="pn-pane" data-pane="overview">${overview()}</div><div class="pn-pane" data-pane="diff">${diffSummary()}</div></div>`;
+    return orcaPanel();
   }
 
   const commentsOn = (lid) => S.rv.comments.filter((c) => c.lid === lid);
@@ -632,7 +580,7 @@
   const app = document.getElementById("app");
   app.innerHTML = `<aside class="rail" aria-label="Navigation and sessions"></aside>
     <main class="session"><header class="sh"></header><div class="scroll"><div class="scroll-inner"></div></div><div class="dock"></div><div class="review"></div></main>
-    <div class="scrim" data-act="panel"></div>${ORCA ? '<aside class="drawer" aria-label="File viewer"></aside>' : ""}<aside class="panel" aria-label="Session details"></aside>`;
+    <div class="scrim" data-act="panel"></div><aside class="drawer" aria-label="File viewer"></aside><aside class="panel" aria-label="Session details"></aside>`;
   app.dataset.screen = S.screen === "rail" ? "rail" : "page";
   CC.boot({
     page: "session",
@@ -1055,7 +1003,7 @@
       row: () => { if (!t.getAttribute("aria-current")) return false; app.dataset.screen = "page"; S.screen = "session"; return true; },
       home: () => { S.screen = "rail"; app.dataset.screen = "rail"; },
       tg: () => { const g = t.closest(".tg"); g.dataset.open = String(g.dataset.open !== "true"); t.setAttribute("aria-expanded", g.dataset.open); },
-      rc: () => { const c = t.closest(".rc"); c.dataset.open = String(c.dataset.open !== "true"); t.setAttribute("aria-expanded", c.dataset.open); if (!ORCA) $("span", t).textContent = c.dataset.open === "true" ? "Hide run" : "Show run"; },
+      rc: () => { const c = t.closest(".rc"); c.dataset.open = String(c.dataset.open !== "true"); t.setAttribute("aria-expanded", c.dataset.open); },
       runrow: () => {
         S.panel = false; app.dataset.panel = "closed"; paint("header");
         const c = $(`#${t.dataset.run}`);
@@ -1200,7 +1148,6 @@
   if (params.has("panel")) {
     S.panel = true;
     S.tab = params.get("panel") || "overview";
-    if (!ORCA && !["overview", "diff"].includes(S.tab)) S.tab = "diff";
     app.dataset.panel = "open";
     paint("panel", "header");
   }

@@ -39,8 +39,6 @@ button:focus-visible { outline: 2px solid oklch(0.56 0.15 276 / 0.6); outline-of
 </nav>
 <main>
   <div class="bar">
-    <span class="label">Theme</span>
-    <div class="seg" data-key="theme"><button data-val="" title="The current Reader look">Base</button><button data-val="a" title="Orca-inspired: monochrome ink, generous reading type">Paper</button></div>
     <span class="label">Width</span>
     <div class="seg" data-key="w"><button data-val="1440">1440</button><button data-val="390">390</button></div>
     <span class="label">Scope</span>
@@ -113,7 +111,7 @@ const PAGES = [
   ["Logs", [["Loop log", "logs.html"], ["Session runs", "logs.html?source=session"]]],
 ];
 const q = new URLSearchParams(location.hash.slice(1));
-const s = { src: q.get("src") || PAGES[0][1][0][1], w: q.get("w") || "1440", scope: q.get("scope") || "", theme: q.get("theme") ?? "a" };
+const s = { src: q.get("src") || PAGES[0][1][0][1], w: q.get("w") || "1440", scope: q.get("scope") || "" };
 const nav = document.querySelector("nav");
 const frame = document.querySelector(".frame");
 const stage = document.querySelector(".stage");
@@ -129,7 +127,6 @@ function fit() {
 function load() {
   const url = new URL(s.src, location.href);
   if (s.scope) url.searchParams.set("scope", s.scope);
-  if (s.theme) url.searchParams.set("theme", s.theme);
   frame.src = url.href;
   try { location.hash = new URLSearchParams(s).toString(); } catch { /* sandboxed previews refuse hash writes */ }
   document.querySelectorAll(".seg[data-key]").forEach((g) => g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.val === s[g.dataset.key]))));

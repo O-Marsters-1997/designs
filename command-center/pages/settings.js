@@ -1,7 +1,6 @@
 (() => {
   const { icon, esc, $, $$, toast, params } = CC;
   const PHONE = matchMedia("(max-width: 760px)").matches;
-  const THEMES = [["", "Base"], ["a", "Paper"]];
 
   const toggle = (id, label, on, help = "") => ({ t: "toggle", id, label, on, help });
   const select = (id, label, value, options, help = "") => ({ t: "select", id, label, value, options, help });
@@ -71,8 +70,7 @@
         ] },
       ] },
       { id: "appearance", label: "Appearance", icon: "brush", groups: [
-        { title: "Theme", rows: [
-          { t: "seg", id: "theme", label: "Theme", options: THEMES, help: "Base is today’s Reader look. Paper is the Orca-inspired theme." },
+        { title: "Display", rows: [
           select("density", "Density", "Comfortable", ["Comfortable", "Compact"]),
           select("reading", "Transcript text size", "Default", ["Smaller", "Default", "Larger"]),
           select("mono", "Code font", "Theme default", ["Theme default", "SF Mono", "JetBrains Mono", "Menlo"]),
@@ -129,7 +127,7 @@
 
   const ITEMS = NAV.flatMap((g) => g.items);
   const VALUES = {};
-  ITEMS.forEach((it) => it.groups.forEach((g) => g.rows.forEach((r) => { if (r.id) VALUES[r.id] = r.t === "toggle" ? r.on : r.t === "seg" ? document.documentElement.dataset.theme || "" : r.value; })));
+  ITEMS.forEach((it) => it.groups.forEach((g) => g.rows.forEach((r) => { if (r.id) VALUES[r.id] = r.t === "toggle" ? r.on : r.value; })));
 
   const S = {
     section: ITEMS.some((i) => i.id === params.get("section")) ? params.get("section") : "general",
@@ -227,15 +225,6 @@
     $(".st-crumbs b").textContent = S.q ? "Search" : cur.label;
   }
 
-  function setTheme(v) {
-    const html = document.documentElement;
-    if (v) html.dataset.theme = v; else delete html.dataset.theme;
-    if (v && !$('link[href="themes.css"]')) document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="themes.css">');
-    const u = new URL(location.href);
-    if (v) u.searchParams.set("theme", v); else u.searchParams.delete("theme");
-    try { history.replaceState(null, "", u); } catch { /* sandboxed previews refuse URL writes */ }
-  }
-
   root.addEventListener("click", (e) => {
     const t = e.target.closest("[data-act]");
     if (!t) return;
@@ -246,7 +235,6 @@
     } else if (act === "seg") {
       VALUES[t.dataset.id] = t.dataset.val;
       $$(`[data-act="seg"][data-id="${t.dataset.id}"]`).forEach((b) => b.setAttribute("aria-checked", String(b === t)));
-      if (t.dataset.id === "theme") setTheme(t.dataset.val);
     } else if (act === "nav") {
       S.section = t.dataset.id;
       S.q = "";

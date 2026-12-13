@@ -1,21 +1,5 @@
 (() => {
   const SH = window.SHELL;
-  const THEME = ["a"].find((t) => t === new URLSearchParams(location.search).get("theme")) || "";
-  const themed = (href) => {
-    const t = document.documentElement.dataset.theme;
-    if (!href || /^(#|[a-z]+:)/.test(href) || (!t && !href.includes("theme="))) return href;
-    const u = new URL(href, location.href);
-    if (t) u.searchParams.set("theme", t); else u.searchParams.delete("theme");
-    return u.href;
-  };
-  if (THEME) {
-    document.documentElement.dataset.theme = THEME;
-    document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="themes.css">');
-  }
-  document.addEventListener("click", (e) => {
-    const a = e.target.closest("a[href]");
-    if (a) a.setAttribute("href", themed(a.getAttribute("href")));
-  }, true);
   const PHONE = matchMedia("(max-width: 640px)").matches;
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -271,7 +255,7 @@
   function palPick(i) {
     const x = SH.palette[i];
     closeModal();
-    if (x.href) location.href = themed(x.href);
+    if (x.href) location.href = x.href;
     else toast(`Opens ${x.title}`);
   }
 
@@ -388,7 +372,7 @@
       if (chord === "g") {
         chord = "";
         const to = GO[e.key.toLowerCase()];
-        if (to) { e.preventDefault(); location.href = themed(to); }
+        if (to) { e.preventDefault(); location.href = to; }
         return;
       }
       const k = e.key;
@@ -399,7 +383,7 @@
       if (k === "g") { chord = "g"; setTimeout(() => { chord = ""; }, 900); return; }
       if (k === "[") return setRail(app.dataset.rail === "glyphs" ? "full" : "glyphs");
       if (k === "t") return showTokens(!$(".tokens"));
-      if (k === "c") { location.href = themed("feature.html?launch=1"); return; }
+      if (k === "c") { location.href = "feature.html?launch=1"; return; }
       if (k === "j" || k === "k") {
         const rows = $$(".rr").filter((r) => r.offsetParent);
         const i = rows.findIndex((r) => r.classList.contains("is-focus"));
@@ -417,7 +401,7 @@
   }
 
   window.CC = {
-    PHONE, REDUCE, THEME, themed, icon, esc, md, glyph, kbd, $, $$, later, store, params: qs,
+    PHONE, REDUCE, icon, esc, md, glyph, kbd, $, $$, later, store, params: qs,
     get scope() { return scope; },
     boot, paintRail, toast, openModal, closeModal, openPop, closePop, confirm, palette, keySheet, showTokens,
   };
