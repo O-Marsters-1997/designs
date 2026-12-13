@@ -1704,7 +1704,8 @@ button.wk-head:hover { color: var(--fg); }
 .og .tg-head:hover { color: var(--fg); }
 .og .tg-ok { width: 14px; height: 14px; color: var(--meta); }
 .og .tg-head .glyph::before { width: 13px; height: 13px; }
-.og .tg-rows { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 4px 11px; padding: 0 0 0 14px; border-left: 1px solid var(--border); }
+.og .tg-rows { display: flex; flex-direction: column; gap: 2px; margin: 0 0 0 11px; padding: 0 0 0 14px; border-left: 1px solid var(--border); }
+.og[data-open="true"] .tg-rows { margin-block: 4px; }
 .ot-head {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 10px; border-radius: 10px;
   color: var(--muted); font-size: 15px; transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
@@ -1851,6 +1852,7 @@ button.wk-head:hover { color: var(--fg); }
 .chg-row .df-path b { font-weight: 500; color: var(--fg); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chg-row .df-dir { color: var(--meta); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chg-shield { width: 15px; height: 15px; color: var(--icon); }
+.chg-row > .diffstat { grid-column: 4; }
 
 .vw-bar { display: flex; align-items: center; gap: 8px; height: var(--bar-h); padding: 0 8px 0 16px; border-bottom: 1px solid var(--border); flex: none; }
 .vw-ic { width: 17px; height: 17px; color: var(--icon); }

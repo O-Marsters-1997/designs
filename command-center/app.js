@@ -61,7 +61,7 @@
   const OR = window.ORCA;
   S.ft = { open: new Set(["apps", "apps/server", "apps/server/internal", "apps/server/internal/loop", "docs", "docs/adr"]), q: "", mode: "names" };
   S.view = params.get("file") ? { path: params.get("file"), mode: params.get("view") || "" } : null;
-  if (!PHONE && S.mode !== "review") { S.panel = true; S.tab = "files"; }
+  if (!PHONE && S.mode !== "review") { S.panel = true; S.tab = params.get("tab") || "files"; }
 
   const pathFile = (p) => F.diff.files.find((x) => x.path === p);
   const statusOf = (p) => { const f = pathFile(p); return f ? (f.hunks[0].rows.every((r) => r.k === "+") ? "A" : "M") : ""; };
