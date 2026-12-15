@@ -93,7 +93,7 @@
     if (S.ticket && c.ticket) lead = `<div class="ins-ticket"><span><b>${esc(T.ref)}</b> ${esc(T.title)}</span><span class="ins-ticket-line">${esc(c.ticket.line)}</span><span class="ins-ticket-acts"><a class="link" href="${T.href}">${esc(T.open)}${icon("right")}</a><button class="btn btn-quiet btn-sm" data-act="clear">${esc(T.clear)}</button></span></div>`;
     else if (S.ticket) lead = `<div class="ins-ticket"><span>${esc(T.outOfScope)}</span><span class="ins-ticket-acts"><a class="link" href="insights.html?ticket=${T.id}&range=${S.range}&scope=command-center">${esc(T.showIn)}${icon("right")}</a><button class="btn btn-quiet btn-sm" data-act="clear">${esc(T.clear)}</button></span></div>`;
     const hl = S.ticket && c.ticket;
-    const leg = hl ? legend([["--chart-3", T.legend, true], ["--chart-2", T.other, true]]) : "";
+    const leg = hl ? legend([["--chart-3", T.legend, true], ["--color-chart-2", T.other, true]]) : "";
     const rows = c.bars.map((b) => (hl ? [b.label, b.amount, b.ticketAmount] : [b.label, b.amount]));
     return sec("h-cost", C.cost.title, C.cost.note, `${lead}<div class="box ins-chart">${leg}<div class="chart-box" data-chart="cost"></div>${srTable(C.cost.title, hl ? [c.unitHead, C.cost.legend, T.ref] : [c.unitHead, C.cost.legend], rows)}</div>`);
   }
@@ -112,7 +112,7 @@
       <tbody>${v.bands.map((b) => `<tr><th scope="row">${esc(b.label)}</th><td class="num">${esc(b.count)}</td><td class="num">${esc(b.share)}</td><td class="num">${esc(b.tokens)}</td><td class="num">${esc(b.wall)}</td></tr>`).join("")}</tbody></table>`;
     const body = `<div class="box ins-chart">
       <div class="ins-figure"><b>${esc(r.figure)}</b><span>${esc(r.line)}</span>${r.delta ? `<span class="ins-delta">${esc(r.delta)}</span>` : ""}</div>
-      ${legend([["--chart-1", r.hitLabel, true], ["--chart-2", r.restLabel, true]])}
+      ${legend([["--color-chart-1", r.hitLabel, true], ["--color-chart-2", r.restLabel, true]])}
       <div class="chart-box" data-chart="rework"></div>${srTable(C.rework.title, [r.colHead, r.hitLabel, r.restLabel], r.cols.map((c) => [c.label, c.hitText, c.restText]))}
       <div class="ins-scroll">${bands}</div></div>`;
     return sec("h-rework", C.rework.title, C.rework.note, `<div class="ins-ctl">${seg("Rework metric", "rework", V.reworkMetrics, S.rework)}</div>${body}`);

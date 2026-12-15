@@ -150,7 +150,7 @@
   function fileHtml(f, r) {
     const viewed = r.viewed.has(f.path), open = r.open[f.path] ?? !viewed;
     const slash = f.path.lastIndexOf("/");
-    return `<details class="diff-file border border-border rounded-lg bg-surface scroll-mt-[calc(var(--changes-bar)+var(--space-3))]" id="${f.id}" data-file="${f.path}" data-kind="${f.kind}"${open ? ' open=""' : ""}>
+    return `<details class="diff-file border border-border rounded-lg bg-surface scroll-mt-[calc(var(--changes-bar)+var(--spacing-3))]" id="${f.id}" data-file="${f.path}" data-kind="${f.kind}"${open ? ' open=""' : ""}>
       <summary tabindex="-1" data-act="file-toggle" data-path="${f.path}" class="sticky top-(--changes-bar) z-10 flex items-center gap-2 min-h-11 px-3 py-2 rounded-t-lg cursor-pointer [details:not([open])>&]:rounded-lg [details[open]>&]:border-b [details[open]>&]:border-border list-none [&::-webkit-details-marker]:hidden ${viewed ? "bg-surface" : "bg-surface-2"}">
         <button type="button" aria-label="Collapse file" class="${ICON_BTN}" aria-expanded="${open}" data-act="file-toggle" data-path="${f.path}">${svg(D.chev, CHEVRON)}</button>
         <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-sm" title="${f.path}"><span class="text-muted">${f.path.slice(0, slash + 1)}</span><b class="font-semibold">${f.path.slice(slash + 1)}</b></span>
