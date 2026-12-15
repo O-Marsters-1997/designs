@@ -11,7 +11,7 @@ The high-fidelity Reader design for the whole app. Open `index.html`. It is a ha
 | `index.html` | Harness: every page and state, width 1440/390, scope, Tokens |
 | `styles.css` | The one stylesheet: tokens in `:root`, then shell, session, page primitives, then each page |
 | `shell.js`, `shell-data.js` | The shared shell (one implementation on every page): rail, scope menu, nav, limits, ⌘K palette, key sheet, menus, dialogs, toasts, token sheet, global keys |
-| `session.html`, `app.js`, `data.js` | Session page (transcript, needs-you card, composer, details panel, review mode) |
+| `session.html`, `app.js`, `data.js` | Ticket page (transcript grouped by factory step, grill card, composer, details panel, local diff review). The file keeps its old name so existing links still resolve |
 | `<page>.html`, `pages/<page>.js`, `data/<page>.js` | One per page. `data/<page>.js` is that page's view model (`window.VIEW.<page>`) |
 
 ## Tokens
@@ -49,7 +49,7 @@ All colours are oklch with hue 90 (warm grey) except the accent, at 276. There i
 
 | Token | Value | Use |
 |---|---|---|
-| `--accent` | `oklch(0.56 0.15 276)` | Primary buttons, needs-you glyph, unread dot, focus ring |
+| `--accent` | `oklch(0.56 0.15 276)` | Primary buttons, needs-you glyph, focus ring, the acted-on chart series |
 | `--accent-hover` | accent mixed with 8% black | Primary hover |
 | `--accent-on` | `oklch(0.995 0.001 90)` | Text on the accent |
 | `--accent-soft` | accent at 8% on raised | Soft accent ground |
@@ -127,34 +127,42 @@ All colours are oklch with hue 90 (warm grey) except the accent, at 276. There i
 
 Everything stops under `prefers-reduced-motion`.
 
-## Components: shell and session
+## Components: shell and ticket
 
-| Component | Kobalte primitive or element | Notes |
-|---|---|---|
-| Rail | `<aside>` + `<nav>`; group heads are a **Collapsible** | Groups: Needs you, Running, Queued, Done (collapsed). Glyph-collapse with `[` |
-| Rail row | `<a>` | Two lines: glyph, title, trail (elapsed, unread dot, PR, Armed/Blocked), then the feature label |
-| Scope switcher | **DropdownMenu** with `RadioItem`s | All projects + each project; ⌘0–⌘3; footer link to Projects |
-| Nav link | `<a aria-current="page">` | Icon, label and a server badge (needs count, queued count, refused) |
-| Limits | `<div>` + meter (**Progress** if you want the role) | Five-hour and weekly, in the rail foot |
-| ⌘K palette | **Dialog** + **Combobox** (listbox in a dialog) | Sessions, features, repos, pages |
-| Key sheet | **Dialog** | "Anywhere" plus the page's own keys |
-| Verbs menu | **DropdownMenu** | Sections; unavailable verbs show disabled with their reason (Raise PR: "PR #212 exists", Disarm: "Nothing armed"); queued verbs read "Queued" |
-| Confirm | **AlertDialog** | The server's text plus what is at risk (`pgid 48213`, worktree path) |
-| Toast | **Toast** (`role=status`) | Every queued verb says the loop acts on its next tick |
-| Session header | `<header>` | Title, glyph and word; repo / branch / worktree / age in mono; Review with count; details toggle; verbs |
-| Tool row and fold group | **Collapsible** | Folds to "Read 6 files, ran 2 commands" with the last two lines showing |
-| Run result card | **Collapsible** | Duration · tool calls · cost, final message, diffstat, files, PR chip, Show run |
-| User bubble | `<div>` | Queued follow-up: outlined, "Queued for when this run ends", Withdraw |
-| Needs-you card | `<section>` + **Button**s | Tones: attention (indigo tint), failed (red tint), quiet (settling) |
-| Composer | `<form>` + **TextField** (textarea) | Replying-to chip; model and effort chips are **DropdownMenu** `RadioGroup`s; send is a **Button** |
-| Details panel | **Dialog** (non-modal overlay) + **Tabs** | Overview / Diff; a bottom sheet on phone |
-| Stat grid | `<dl>` | 2×2 in the panel |
-| Checks, runs tables | `<table>` | A runs row opens its result card |
-| Review | `<div>` | Tree (`<nav>`, file **Button**s) + diff cards (**Collapsible**) + dock |
-| Viewed | **ToggleButton** (`aria-pressed`) | Ticks off and dims in the tree |
-| Line comment | `<textarea>` in a thread | C on the focused line; Edit / Delete |
-| Request changes | **Dialog** | Previews the prompt and the attachment JSON; model and effort chips |
-| Phone file pager | `<nav>` + **Button**s | Previous / next file and "2 of 6" |
+`data-component` / `data-part` names (ADR 23) are new in this pass; the app needs the same names.
+
+| Component | `data-component` | Kobalte primitive or element | Notes |
+|---|---|---|---|
+| Rail | | `<aside>` + `<nav>`; group heads are a **Collapsible** | Groups: Needs you, Building, Queued, Settled (collapsed). Glyph-collapse with `[` |
+| Rail row | | `<a>` | Two lines: glyph, title, trail (elapsed, PR, Armed/Blocked, Raise), then the feature label |
+| Scope switcher | | **DropdownMenu** with `RadioItem`s | All projects + each project; ⌘0–⌘3; footer link to Projects |
+| Nav link | | `<a aria-current="page">` | Home, Queue, Tickets, Factories, Insights, Projects; icon, label and a server badge |
+| Limits | | `<div>` + meter (**Progress** if you want the role) | Five-hour and weekly, in the rail foot |
+| ⌘K palette | | **Dialog** + **Combobox** (listbox in a dialog) | Tickets, features, factories, repos, pages |
+| Key sheet | | **Dialog** | "Anywhere" plus the page's own keys |
+| Verbs menu | | **DropdownMenu** | Sections; a verb unavailable in the current state shows disabled with its reason (Raise PR while Parked: "Parked, not built"); queued verbs read "Queued" |
+| Confirm | | **AlertDialog** | The server's text plus what is at risk (`pgid 48213`, the tip SHA a raise binds to) |
+| Toast | | **Toast** (`role=status`) | Every queued verb says the loop acts on its next tick |
+| Ticket page | `TicketPage` | `<main>` | |
+| Ticket header | | `<header>` | Title, glyph and word; factory · hash (links to Factories), repo / branch / worktree / age in mono; Diff with count; details toggle; verbs |
+| Step block | `StepBlock` (part `head`) | `<section>` | One per factory step. Head: glyph, step name, model or command, then exit code, duration, spend |
+| Handoff | `Handoff` | `<aside>` | Between two steps: "Handoff to implement", the handoff file path, its text |
+| Command output | | `<pre>` | A command step's captured output (`just verify`) |
+| Tool row and fold group | | **Collapsible** | Folds to "Read 6 files, ran 2 commands" with the last two lines showing |
+| Run result card | | **Collapsible** | Built glyph, diffstat, files, tool calls, spend, factory hash chip, PR chip once merged |
+| User bubble | | `<div>` | Queued follow-up: outlined, "Queued for when this run ends", Withdraw |
+| Grill card | | `<section>` + **Button**s | Shown when the ticket is Parked with a question, Parked after fix rounds, Stopped or Awaiting raise. Word plus a kicker naming who parked it. Tones: attention, failed, quiet |
+| Composer | | `<form>` + **TextField** (textarea) | Replying-to chip; model and effort chips are **DropdownMenu** `RadioGroup`s; send is a **Button** |
+| Details panel | | **Dialog** (non-modal overlay) + **Tabs** | Changes / Verify / Details; a bottom sheet on phone |
+| Ticket factory | `TicketFactory` | `<div>` | Factory name · hash and "Fixed at launch" line in the Details tab |
+| Steps table | `TicketSteps` | `<table>` | Run, step, model or command, time, spend. A row opens its run |
+| Verify table | | `<table>` | The factory's command steps with exit codes; CI is GitHub's after raise |
+| Diff viewer | | `<aside>` | Opens only a changed file, always as a diff. No preview or source modes |
+| Local diff review | `DiffReview` | `<div>` | Tree (`<nav>`, file **Button**s) + diff cards (**Collapsible**) + dock with Request changes and Raise PR |
+| Viewed | | **ToggleButton** (`aria-pressed`) | Ticks off and dims in the tree |
+| Line comment | | `<textarea>` in a thread | C on the focused line; Edit / Delete |
+| Request changes | | **Dialog** | Previews the prompt and the attachment JSON; sends the ticket back to Building |
+| Phone file pager | | `<nav>` + **Button**s | Previous / next file and "2 of 6" |
 
 ## Departures from direction.md
 
@@ -162,10 +170,9 @@ Everything stops under `prefers-reduced-motion`.
 |---|---|---|
 | 8b Rail row (one line) | Rows are two lines: the title and trail, then the feature label beneath. They are 44px instead of 32px; collapsed glyph rows stay 32px | At 264px one line could not hold a title and a feature label. Both were cut to slivers ("Talk to a r…", "Co"). Two lines keep the 264px rail and show both whole |
 | Rail top | The brand line became the scope switcher (brand mark + project name + chevron) | PRODUCT.md puts scope in the rail's scope menu. A brand line that does nothing wastes the top slot |
-| Rail nav | A vertical icon nav (Home, Factory, Tickets, Insights, Projects), with Activity, Logs, Shortcuts and the two limit meters in the rail foot | The horizontal text links had no current state and no room for five destinations, and they vanished in glyph-collapse. Icons survive collapse |
-| Phone home | On every page except the session, the page itself is home and the menu button opens the rail. The session keeps "rail is home" | Home now *is* the needs-you inbox with bigger actions than a rail row, so it serves decision 11's intent better than the rail |
+| Rail nav | A vertical icon nav (Home, Queue, Tickets, Factories, Insights, Projects), with Activity, Settings and the two limit meters in the rail foot | The horizontal text links had no current state and no room for six destinations, and they vanished in glyph-collapse. Icons survive collapse |
+| Phone home | On every page except the ticket, the page itself is home and the menu button opens the rail. The ticket keeps "rail is home" | Home now *is* the needs-you inbox with bigger actions than a rail row, so it serves decision 11's intent better than the rail |
 | Header | Content fades under the header (a 16px mask) instead of meeting a hard edge | The hard cut made result cards look clipped |
-| Charts stay on Insights | Activity keeps Signal's per-run memory chart | It is in the Activity inventory. Moving it to Insights is the alternative; owner's call |
 | Syncing repo | Shown in a plain box, not a tinted banner | Tints are only for needs-you and failed. `.banner` now defaults to a neutral tone |
 | Stage share on Insights | Alternating greys, not a categorical palette | Grey-first charts. Identity comes from labels, the tooltip and the hidden table |
 
@@ -175,29 +182,32 @@ Every page shares the shell and the same skeleton: `.page` > `.ph` header > `.ph
 
 | Page | Route (prototype) | What it holds |
 |---|---|---|
-| Session | `session.html?state=needs\|running\|failed\|done`, `&mode=review`, `&panel=overview\|diff`, `&raw=1` | As settled in direction.md, polished |
-| Home | `home.html` | Needs-you inbox: each item has a reason and actions, and only the top item's first action is indigo. Also Running (with each run's last tool line), Up next (armed, blocked, ready), Usage, Features in flight and Recently merged |
-| Factory | `factory.html?tab=queue\|pipeline`, `&usage=high` | Queue tab: slots, Up next in order, Waiting on blockers, Waves by feature, slot list. Pipeline tab: Signal's stage columns, with filter chips and group-by lanes. Pause and resume launching are queued intents |
+| Ticket | `session.html?state=needs\|running\|failed\|review\|killed\|done`, `&mode=review`, `&panel=overview\|diff\|checks`, `&file=<changed path>`, `&raw=1` | Transcript grouped by factory step, with handoffs between steps. `needs` is Parked with a question (grill card); `failed` is Parked after 2 fix rounds; `review` is Awaiting raise; `done` is merged. Review mode is the local diff before raise |
+| Home | `home.html` | Needs-you inbox: each item has a reason and actions, and only the top item's first action is indigo. Items include Parked tickets, Awaiting raise, In review and a plan awaiting approval. Also Up next (armed, blocked, ready), Usage, Features in flight and Recently merged. No Running section: the rail's Building group and herdr cover live work |
+| Queue | `queue.html?tab=queue\|pipeline`, `&usage=high` | Was Factory (key G Q). Up next tab: slots, Up next in order, Waiting on blockers, Waves by feature, slot list. Pipeline tab: stage columns, with filter chips and group-by lanes. Pause and resume launching are queued intents |
+| Factories | `factories.html?f=implement\|acme-review\|verify-only`, `&compare=<hash>` | Key G F. One tab per factory definition in scope (name · hash). Steps (agent: model, tools, prompt file, handoff, session; command: the command), rules (fix rounds, park), bindings resolved feature → project → repo → default, versions. Performance per version: spend per merged ticket as % of the five-hour window, launch to merge, fix rounds, park rate, by step. Compare against an older hash: grey for the older hash, accent for the current one |
 | Tickets | `tickets.html` | Tabs by state; group by state or feature; search; every row's verbs per state; bulk launch and arm |
 | Feature | `feature.html?id=…&view=graph\|board\|waves&node=…&launch=1` | **The dependency graph:** an SVG DAG in wave columns. Edges are solid when merged and dashed while waiting. Hovering a node traces its path. Arrows and J/K move between nodes, and a node opens a 400px details panel (a sheet on phone). On phone the graph becomes a list per wave with "Waits on" lines. Also the Board and Waves tabs and the launch dialog |
+| Plan gate | `feature.html?id=spend` | "Plan awaiting approval": the planner's proposed DAG (Proposed tickets in waves), plan hash, spec, planner and factory, closure check, Approve and Revise… (a note back to the planner). Launch is hidden until approved |
 | Launch dialog | `feature.html?launch=1` | Launch-now and arm-for-later sections, dependency refusals, a slots and five-hour preview, a wave timeline, model and effort chips, extra context, and the server's summary ("Launches 1 now, arms 1 for later") |
-| Insights | `insights.html?range=24h\|7d\|30d&ticket=212` | KPI row; cost over time (#212 in accent when arriving from the session panel); per merged ticket (dots + median); rework; limits; stage share; merged-tickets table; parked runs, failing jobs, conflict hotspots, should-have-been-stacked |
+| Insights | `insights.html?range=24h\|7d\|30d&ticket=212` | KPI row; spend over time (#212 in accent when arriving from the ticket panel); per merged ticket (dots + median); rework; limits; stage share; merged-tickets table; parked runs, failing jobs, conflict hotspots, should-have-been-stacked |
 | Projects | `projects.html`, `?repo=acme/web` | Refused-repo banner (acme/legacy-admin) with the fix; Track a repo; projects with their repos and states; repo detail with its checks, tickets, worktrees, protected paths, settings and features to import |
-| Activity | `activity.html?outcome=…` | In-progress intents (withdraw or cancel), filters, feed grouped by day with expandable steps, memory chart |
-| Logs | `logs.html?source=loop\|session\|server` | Under the session's raw-log pattern: mono JSON with dimmed keys, filter, level toggle, Follow switch, "Jump to latest", live tail, empty states |
+| Activity | `activity.html?outcome=…` | In-progress intents (withdraw or cancel), filters, feed grouped by day with expandable steps |
+| Settings | `settings.html?section=…` | Unchanged apart from copy |
 
 ## Components: pages (beyond the shell and session)
 
 | Component | Kobalte primitive or element |
 |---|---|
-| Page tabs (Tickets states, Feature Graph/Board/Waves, Factory Queue/Pipeline, Logs sources, Activity outcomes) | **Tabs** |
-| Range, group-by, metric, level, time toggles (`.seg`) | **ToggleGroup** |
-| Filter chips (Factory pipeline) | **ToggleButton** |
-| Feature switcher, Change feature, row menus, Move to project, Action and Feature filters, session picker | **DropdownMenu** (radio items where it is a choice) |
-| Launch dialog, New project, Rename | **Dialog** with **TextField** and **Checkbox** |
-| Kill, Disarm, Remove worktree, Stop tracking, Delete project, Withdraw, Cancel | **AlertDialog** |
+| Page tabs (Tickets states, Feature Graph/Board/Waves, Queue Up next/Pipeline, Factories per factory, Activity outcomes) | **Tabs** |
+| Range, group-by, metric, time toggles, Factories compare picker (`.seg`) | **ToggleGroup** |
+| Filter chips (Queue pipeline) | **ToggleButton** |
+| Feature switcher, Change feature, row menus, Move to project, Action and Feature filters | **DropdownMenu** (radio items where it is a choice) |
+| Launch dialog, New project, Rename, Revise plan (`PlanRevise`) | **Dialog** with **TextField** and **Checkbox** |
+| Kill, Disarm, Remove worktree, Stop tracking, Delete project, Withdraw, Cancel, Raise PR | **AlertDialog** |
+| Plan gate (`PlanGate`; parts `head`, `text`, `facts`, `check`, `actions`) | `<section>` + **Button**s |
+| Factories page (`FactoriesPage`), step list (`FactoryStepList`), compare (`FactoryCompare`), bindings (`FactoryBindings`), versions (`FactoryVersions`); parts `performance`, `by-step`, `rules` | Plain elements; per-step bars use `.meter` with a hidden table |
 | Graph node details | **Dialog** (non-modal overlay; a sheet on phone) |
-| Follow (Logs) | **Switch** |
 | Bulk select, launch picks | **Checkbox** |
 | Activity row, pipeline lanes, "Already in flight" | **Collapsible** |
 | GitHub repo search | **TextField**, or **Combobox** if it needs keyboard picking |
@@ -212,36 +222,55 @@ The tables below list only what Signal's view models don't already carry. Every 
 
 | Field | Type | Example |
 |---|---|---|
-| `scopes[]` | `{id, name, key, running}` | `{id: "acme", name: "acme", key: "⌘2", running: "2 running"}` |
-| `nav[].badge[scope]` | string | Home `"2"`, Factory `"2 queued"`, Tickets `"16"`; Projects warning `"1 refused"` |
+| `scopes[]` | `{id, name, key, running}` | `{id: "acme", name: "acme", key: "⌘2", running: "2 building"}` |
+| `nav[].badge[scope]` | string | Home `"7"`, Queue `"2 queued"`, Tickets `"16"`, Factories `"3"`; Projects warning `"1 refused"` |
 | `limits[]` | `{label, pct, value, reset}` | `{label: "Five-hour", pct: 62, value: "62%", reset: "Resets in 1h 48m"}` |
-| `rail.groups[].rows[]` | `{id, project, title, feature, glyph?, trail{text?, unread?}}` | Trail text is elapsed, `#212`, `Armed`, `Blocked` or `Checks` |
+| `rail.groups[].rows[]` | `{id, project, title, feature, glyph?, trail{text?}}` | Trail text is elapsed, `#212`, `Armed`, `Blocked` or `Raise` |
 | `rail.doneCount[scope]` | number | `9` |
-| `palette[]` | `{kind, glyph, title, meta, href}` | Sessions, features, repos, pages |
+| `palette[]` | `{kind, glyph, title, meta, href}` | Tickets, features, factories, repos, pages |
 
-### Session
+### Ticket
 
 | Field | Example |
 |---|---|
-| `run.card{duration, toolCalls, cost, final, diffstat, files}` per finished run | `42m · 21 tool calls · $2.61` (prototype-only: per-run numbers) |
+| `session.factory{name, hash, href, line}` | `implement · 3f9c2a1`, `"Fixed at launch · bound to command-center"` |
+| `session.raise{mode, sha, line}` | `mode: "manual"`, `sha: "a41c9e2"` (ADR 15: raise binds to the reviewed SHA) |
+| `session.pr{none, noneLine, merged}` | `"No PR yet"`, `"Raise opens a draft PR from a41c9e2"` |
+| `run1.steps[]` | `{name, kind: "agent"\|"command", model \| command, glyph, exit, duration, spend, items[], handoff?{to, path, text}}` |
+| Item kind `output` | `{kind: "output", text}`: a command step's captured output |
+| `run1.{duration, files, toolCalls, spend, outcome, diffstat, final}` | `42m · 6% of five-hour · Built` (prototype-only: per-run numbers) |
+| `run2.step`, `run2.endings[state]` | The follow-up step (`resumes: "Resumes the implement session"`) and how it ends in each state: `{glyph, exit, duration, spend, items, steps?, final?, live?}` |
+| `cards[state].kicker` | `"The follow-up step parked with a question"` |
 | `queued[]` follow-ups, and `composer.queuedHint` | `Queued for when this run ends` (prototype-only: no backend) |
-| `verbTable[k].section`, `.unavailable`, `.why` | Raise PR: `"PR #212 exists"`; Disarm: `"Nothing armed"` |
-| `verbTable[k].confirm{title, body, risk, action}` | `risk: ["pgid", "48213"]` |
-| `stats[]`, `tools[]`, `stages[]`, `stack{…}` | Panel numbers |
-| `insightsLink` | `Cost over time on Insights` → `insights.html?ticket=212` |
+| `verbTable[k].section`, `.unavailableIn[state]`, `.why` | Raise PR while Parked: `"Parked, not built"` |
+| `verbTable[k].confirm{title, body, risk, action}` | Raise: `risk: ["local tip", "a41c9e2 · 6 files, 1 protected"]` |
+| `checks{title, note, base[], extra[state][]}` | Verify runs: `{glyph, word, name: "just verify", attempt, exit, time}` |
+| `steps[]` | Details table rows: `{run, step, model, exit, glyph, word, duration, spend}` |
+| `stats[]`, `tools[]`, `stack{…}` | Panel numbers. Spend is `"9%"` of a five-hour window |
+| `review{title, sub, raise, raised}` | `"Review the local diff"`, `"Raise PR at a41c9e2"` |
+| `request{before, after, attachment, why, sent}` | `sent`: `"#212 goes back to Building with your comments attached."` (ADR 18) |
+| `insightsLink`, `factoryLink` | `Spend over time on Insights`, `implement · 3f9c2a1 on Factories` |
 
 ### Pages
 
 Full shapes are in each `data/<page>.js`. The fields new to the server are:
 
 - **Home:**
-  - `sub[scope]` and `counts.{needs,running,next}[scope]`
-  - `needs[]`: `{glyph, word, ref, title, reason, meta[], actions[{label, act}]}`
-  - `running[]`: `{tail, elapsed, cost, unread}`
-  - `next[]`: `{word, detail}`
-  - `usage.spend{value, sub}`, `features[]{line, pct, running}`, `merged[]{meta}`
+  - `sub[scope]` and `counts.{needs,next}[scope]`
+  - `needs[]`: `{glyph, word, ref, title, reason, meta[], actions[{label, act}]}`, including a plan item (`word: "Plan awaiting approval"`, `href: "feature.html?id=spend"`)
+  - `next[]`: `{word, detail, then}`
+  - `usage.spend{label, value, sub}` (`"41% of five-hour"`), `features[]{line, pct, running}`, `merged[]{meta}`
   - `empty.*` copy
-- **Factory:**
+- **Factories** (`VIEW.factories`):
+  - `sub[scope]`, `defaultId`, `copy.*`
+  - Per factory: `{id, name, hash, projects[], line, steps[{name, kind, kindLabel, model, tools, prompt, handoff, session, cmd, note}], rules[[label, value]], bindings[{level, target, note}], versions[{hash, built, tickets, current, change}]}`
+  - `perf{kpis[{label, value, sub}], steps[{name, spend, width, dur}], stepsNote}`
+  - `compare[hash]{title, note, heads[], rows[{label, was, now, delta, better}], steps[{…, prev, prevWidth}], stepsNote, legend[2]}`
+- **Feature plan gate:**
+  - `features[id].plan{word, hash, title, text, facts[[label, value]], check[glyph, text], approve{label, queued, toast}, revise{label, title, body, placeholder, send, toast}, replanning{glyph, word, text}, approved{sub, facts, summary, waves, recent, launch, filed{id: patch}}}`
+  - Proposed tickets read "Proposed", then Ready or Blocked once filed
+  - Verb `raise` (queued); ticket word "Awaiting raise"
+- **Queue** (was Factory, `VIEW.queue`):
   - `sub`, `kpis` and `launchReady`, each per scope
   - `queue.rows[{id, pos, line}]`
   - `slots{aside, ids, free, pct}`
@@ -263,22 +292,17 @@ Full shapes are in each `data/<page>.js`. The fields new to the server are:
   - Per event: `{day, time, verb, auto, glyph, outcome, detail, dur, trail[[offset, step]], peak, peakWarn}`
   - `counts[scope][outcome]`, `days[].counts`
   - `progress.items[{action}]`
-  - `memory.series[range]`
 - **Insights:**
   - `byRange[range][scope]`: `kpis`, `cost{bars, yTicks, ticket}`, `perTicket[]`, `rework[]`, `bands`, `stages`, `merged.rows[]`, `parks`, `jobs`, `hotspots`, `pairs`
-  - `ticket{…}` for the session link
-- **Logs:**
-  - `sources[]`, `levels`
-  - Per source: `{lines[{at, level, project, fields}], live[]}`
-  - `sessions[{ref, title, glyph, word}]`
-  - A stream of new lines
+  - `ticket{…}` for the ticket link
 
 ## Prototype-only (no backend yet)
 
 - These need new server state:
   - **Queued follow-ups and withdrawing them:** an intent the loop drains when a run ends (`compose.go:137`).
   - **Per-run numbers on result cards:** needs run boundaries.
-  - **The unread dot:** needs a per-session last-seen marker.
+  - **Per-step spend and exit codes:** needs the factory's step records with usage attached.
+  - **Factory performance and compare:** needs aggregates per factory hash.
 - **The loop's tick:** faked everywhere with a 1.2s delay. Counts in headers, KPIs, tabs and slots don't update after a verb; the server would push a new view.
 - **Client-side counts:** two labels are counted from the owner's checkbox selection, against the spirit of ADR 13:
   - Tickets' bulk bar, "Launch 1 ready · arm 2 blocked"
@@ -288,12 +312,16 @@ Full shapes are in each `data/<page>.js`. The fields new to the server are:
 - **Graph layout and path highlight:** computed in the client from `blockedBy` and `unlocks` and the wave lists. That is layout, not a label; the server could also send positions.
 - **Insights and Activity fixtures:** these compute their medians, ticks and counts once, at load, standing in for the server. The page scripts only scale and render.
 - **Not queued:** project rename, move, create and delete save immediately as owner config, not loop intents. Confirm that's right.
-- **Disarm and Raise PR:** in the session they show in the verbs menu, disabled with the reason, because the fixture has nothing armed and its PR exists. On Home, Factory and Feature, Disarm is live for #218.
+- **Raise PR:** on the ticket it shows in the verbs menu in every state, disabled with the reason until the ticket is Built. On Home, Queue and Feature, Disarm is live for #218.
+- **Bindings and compares:** Factories is display-only; there is no rebind or edit verb.
 
 ## Open questions for the owner
 
 1. **Two-line rail rows:** these replace decision 8b's single line. Keep them?
-2. **Activity's memory chart:** keep it there, or move it to Insights?
-3. **Project config:** should rename, move, create and delete be queued intents like every other verb?
-4. **Usage-high state:** `?usage=high` changes Factory and the launch dialog, but the rail meters still read 62% in that state.
-5. **A shell scope setter:** the shell has no way to set scope from a deep link, so `feature.html?id=billing` shows Billing under the command-center scope until you change it.
+2. **Project config:** should rename, move, create and delete be queued intents like every other verb?
+3. **Usage-high state:** `?usage=high` changes Queue and the launch dialog, but the rail meters still read 62% in that state.
+4. **A shell scope setter:** the shell has no way to set scope from a deep link, so `feature.html?id=billing` shows Billing under the command-center scope until you change it.
+5. **`session.html`:** the ticket page keeps its file name. Rename it to `ticket.html` when the app routes change?
+6. **Factory bindings by scope:** in the command-center scope, `implement` still lists its job-scraper binding. Filter by scope, or show every binding?
+
+Resolved in this pass: the memory chart is gone (herdr owns live process state), and so are Logs and the unread dot.

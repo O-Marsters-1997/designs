@@ -21,9 +21,6 @@
       <h3 class="ni-title"><span>${esc(n.title)}</span></h3><p class="ni-why">${esc(n.reason)}</p>
       <div class="ni-foot"><span class="lr-meta">${n.meta.map((m) => `<span>${esc(m)}</span>`).join("")}</span>
         <span class="ni-actions">${n.actions.map((a, j) => `<button class="btn btn-sm ${j ? "btn-secondary" : "btn-primary"}" data-act="noop">${esc(a.label)}</button>`).join("")}</span></div></li>`;
-  const runRow = (r) => `<li><a href="#" class="lr" data-act="noop">${CC.glyph("running", "Running", { hide: true, spin: true })}
-      <span class="lr-main"><span class="lr-title"><span>${esc(r.title)}</span><span class="lr-ref">${esc(r.ref)}</span></span><span class="lr-tail mono">${esc(r.tail)}</span></span>
-      <span class="lr-trail"><span>${esc(r.cost)}</span><span class="lr-time">${esc(r.elapsed)}</span></span></a></li>`;
   const nextRow = (n) => `<li class="lr">${CC.glyph(n.glyph, n.word, { hide: true })}
       <span class="lr-main"><span class="lr-title"><span>${esc(n.title)}</span><span class="lr-ref">${esc(n.ref)}</span></span><span class="lr-meta"><span>${esc(`${n.word} · ${n.detail}`)}</span></span></span></li>`;
   const usageBox = () => `<section class="box" aria-labelledby="h-usage"><div class="box-head"><h3 id="h-usage">Usage</h3></div>
@@ -39,14 +36,12 @@
 
   function busy() {
     const needs = V.needs.filter(inScope);
-    const running = V.running.filter(inScope);
     const next = V.next.filter(inScope);
     const r = since();
     const st = stats(r);
     const fold = r.length ? `<details class="hp-fold"><summary>${CC.glyph("done", "Settled", { hide: true })}<span><b>${plural(st.settled, "ticket", "tickets")} settled since you were last here</b><span class="hp-fold-meta">${st.merged} merged${st.closed ? `, ${st.closed} closed` : ""} · ${st.cost} · since ${LAST_VISIT}</span></span>${CC.icon("down")}</summary>
         <ul class="list">${r.map(ledgerRow).join("")}</ul><div class="hp-foot"><a class="link" href="${doneHref}">See all ${allDone().length} done tickets</a><a class="link" href="insights.html">Insights</a></div></details>` : "";
     return section("needs", "Needs you", needs.length, `<ul class="list needs">${needs.map(needRow).join("")}</ul>`)
-      + section("run", "Running", running.length, `<ul class="list">${running.map(runRow).join("")}</ul>`, '<span class="sec-aside">Newest output first</span>')
       + section("next", "Up next", next.length, `<ul class="list">${next.map(nextRow).join("")}</ul>`)
       + fold;
   }
@@ -100,7 +95,7 @@
       : `<div class="page-cols"><div>${out.main}</div><aside class="home-side" aria-label="Overview">${out.side}</aside></div>`;
   }
 
-  app.innerHTML = `<aside class="rail" aria-label="Navigation and sessions"></aside>
+  app.innerHTML = `<aside class="rail" aria-label="Navigation and tickets"></aside>
     <main class="page">
       <header class="ph"><button class="icon-btn ph-menu" data-act="menu" aria-label="Menu">${CC.icon("menu")}</button>
         <div class="ph-main"><h1 class="ph-title">Home</h1><span class="ph-sub"></span></div>

@@ -114,7 +114,7 @@
     const cur = r.id === O.current;
     const gl = r.glyph || g.glyph;
     const word = gl === "failed" ? "Failed" : g.word;
-    const trail = `${r.trail?.text ? `<span class="rr-time">${esc(r.trail.text)}</span>` : ""}${r.trail?.unread ? '<span class="rr-dot"><span class="sr">New output</span></span>' : ""}`;
+    const trail = r.trail?.text ? `<span class="rr-time">${esc(r.trail.text)}</span>` : "";
     const href = r.href || (r.id === SH.rail.current.id ? SH.rail.current.href : "#");
     return `<li><a href="${href}" class="rr${cur ? " is-current" : ""}${r.entering ? " is-entering" : ""}" data-act="row" data-id="${r.id}" ${cur ? 'aria-current="page"' : ""} title="${esc(r.title)} · ${esc(r.feature)}">
       ${glyph(gl, word, { hide: true, spin: gl === "running" })}
@@ -140,7 +140,7 @@
       </div>
       <button class="rail-search" data-act="palette">${icon("search")}<span>Search</span>${kbd("⌘K")}</button>
       <nav class="rail-nav" aria-label="Pages">${SH.nav.map(navLink).join("")}</nav>
-      <div class="rail-groups" aria-label="Sessions">${groups}</div>
+      <div class="rail-groups" aria-label="Tickets">${groups}</div>
       <div class="rail-foot">
         <div class="limits">${SH.limits.map((l) => `<div class="limit" title="${esc(l.reset)}"><span class="limit-label">${esc(l.label)}</span><span class="meter"><span class="meter-fill${l.pct >= 80 ? " is-warn" : ""}" style="width:${l.pct}%"></span></span><span class="limit-val">${esc(l.value)}</span></div>`).join("")}</div>
         <nav class="rail-foot-nav" aria-label="More">${SH.foot.map(navLink).join("")}<button class="nav-link" data-act="keys" title="Keyboard shortcuts  ?">${icon("keys")}<span class="nav-label">Shortcuts</span><span class="nav-aside">${kbd("?")}</span></button></nav>
@@ -228,7 +228,7 @@
   function palette() {
     const items = SH.palette;
     openModal(`<div class="dialog palette" role="dialog" aria-modal="true" aria-label="Search">
-      <label class="pal-input">${icon("search")}<input id="pal-q" placeholder="Search sessions, refs, repos and features" autocomplete="off" role="combobox" aria-controls="pal-list" aria-expanded="true" aria-autocomplete="list">${kbd("Esc")}</label>
+      <label class="pal-input">${icon("search")}<input id="pal-q" placeholder="Search tickets, refs, repos and features" autocomplete="off" role="combobox" aria-controls="pal-list" aria-expanded="true" aria-autocomplete="list">${kbd("Esc")}</label>
       <div class="pal-list" id="pal-list" role="listbox" aria-label="Results"></div></div>`, "#pal-q");
     let sel = 0;
     const draw = () => {
@@ -239,7 +239,7 @@
       $("#pal-list").innerHTML = hits.length ? hits.map((x, i) => {
         const head = x.kind !== kind ? `<div class="pal-kind" role="presentation">${x.kind}s</div>` : "";
         kind = x.kind;
-        const lead = x.glyph ? glyph(x.glyph, x.kind, { hide: true, spin: x.glyph === "running" }) : icon({ Feature: "graph", Repo: "repo", Page: "right" }[x.kind] || "right", "pal-ic");
+        const lead = x.glyph ? glyph(x.glyph, x.kind, { hide: true, spin: x.glyph === "running" }) : icon({ Feature: "graph", Factory: "factory", Repo: "repo", Page: "right" }[x.kind] || "right", "pal-ic");
         return `${head}<button class="pal-item" role="option" id="pal-${i}" aria-selected="${i === sel}" data-act="palpick" data-i="${items.indexOf(x)}">${lead}<span class="t">${esc(x.title)}</span><span class="m">${esc(x.meta)}</span></button>`;
       }).join("") : '<div class="pal-empty">Nothing matches. Try a ref like #212.</div>';
       $("#pal-q").setAttribute("aria-activedescendant", hits.length ? `pal-${sel}` : "");
@@ -313,11 +313,11 @@
     row: (t, e) => {
       if (t.getAttribute("href") !== "#") return;
       e.preventDefault();
-      toast(`Opens ${t.title.split(" · ")[0]}. Only #212 has a session in this prototype.`);
+      toast(`Opens ${t.title.split(" · ")[0]}. Only #212 has a ticket page in this prototype.`);
     },
   };
 
-  const GO = { h: "home.html", f: "factory.html", t: "tickets.html", i: "insights.html", p: "projects.html", a: "activity.html", l: "logs.html" };
+  const GO = { h: "home.html", q: "queue.html", t: "tickets.html", f: "factories.html", i: "insights.html", p: "projects.html", a: "activity.html" };
 
   function boot(opts) {
     Object.assign(O, opts);

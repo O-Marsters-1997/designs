@@ -9,7 +9,7 @@
   const NAV = [
     { group: "Agents and AI", items: [
       { id: "agents", label: "Agents", icon: "agent", groups: [
-        { title: "Defaults for new sessions", rows: [
+        { title: "Defaults for new tickets", rows: [
           select("model", "Model", "Opus 5.5", ["Opus 5.5", "Sonnet 5.5", "Fable 5.2"]),
           select("effort", "Effort", "High", ["Low", "Medium", "High", "Max"], "Higher effort thinks longer before each tool call."),
           drill("Permissions", "Worktree only", "Agents can edit and run commands inside their own worktree."),
@@ -29,7 +29,7 @@
         { title: "This window", rows: SHELL.limits.map((l) => ({ t: "meter", label: l.label, pct: l.pct, value: l.value, help: l.reset })) },
         { title: "Pausing", rows: [
           { t: "range", id: "pause-at", label: "Pause launching at", value: 90, min: 50, max: 100, unit: "%", help: "Of the five-hour limit. Running agents finish their turn." },
-          { t: "range", id: "reserve", label: "Weekly reserve", value: 15, min: 0, max: 40, unit: "%", help: "Kept back for sessions you start by hand." },
+          { t: "range", id: "reserve", label: "Weekly reserve", value: 15, min: 0, max: 40, unit: "%", help: "Kept back for agent work you do in herdr." },
           select("paused", "When paused", "Hold tickets in the queue", ["Hold tickets in the queue", "Launch with Sonnet 5.5"]),
         ] },
       ] },
@@ -57,13 +57,13 @@
         ] },
       ] },
       { id: "general", label: "General", icon: "settings", groups: [
-        { title: "Sessions", rows: [
+        { title: "Tickets", rows: [
           select("open-in", "Side panel opens on", "Files", ["Files", "Changes", "Checks", "Details", "Closed"]),
           select("editor", "Open files in", "Side panel", ["Side panel", "VS Code", "Cursor", "Zed"], "Where “Open in editor” sends a file."),
           toggle("wrap", "Wrap long lines in the code viewer", false),
         ] },
         { title: "Confirmations", rows: [
-          toggle("c-settle", "Settling a session", true, "Closes the issue and deletes the worktree."),
+          toggle("c-settle", "Settling a ticket", true, "Closes the issue and deletes the worktree."),
           toggle("c-stop", "Stopping a running agent", true, "Ask before stopping an agent mid-run."),
           toggle("c-remove", "Removing a feature", true, "Its tickets go back to the backlog."),
           toggle("c-empty", "Requesting changes with no comments", false),

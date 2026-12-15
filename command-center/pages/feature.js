@@ -12,9 +12,13 @@
     sel: null, lit: null, picks: new Set(), patch: {}, pending: new Map(),
     model: D.defaults.model, effort: D.defaults.effort,
     usage: D.usage[P.get("usage") === "high" ? "high" : "normal"],
-    l: null,
+    l: null, plan: {},
   };
-  const F = () => D.features[S.id];
+  const F = () => {
+    const f = D.features[S.id];
+    return S.plan[S.id] === "approved" ? { ...f, ...f.plan.approved } : f;
+  };
+  const gated = () => !!F().plan && S.plan[S.id] !== "approved";
   const T = (id) => {
     const t = { id, ...F().tickets[id], ...S.patch[id] };
     const k = S.pending.get(id);
@@ -126,6 +130,49 @@
       <span class="fh-sum">${f.summary.map(([g, w]) => glyph(g, w)).join("")}</span><span class="fh-facts">${esc(f.facts)}</span></div>`;
   }
 
+  function planGate() {
+    if (!gated()) return "";
+    const p = F().plan, st = S.plan[S.id];
+    if (st === "replanning") {
+      return `<section class="box plan-gate" data-component="PlanGate" data-state="replanning" aria-label="${esc(p.replanning.word)}">
+        <div class="pg-head" data-part="head">${glyph(p.replanning.glyph, p.replanning.word, { spin: true })}<span class="mono pg-hash">${esc(p.hash)}</span></div>
+        <p class="pg-text" data-part="text">${esc(p.replanning.text)}</p></section>`;
+    }
+    const approve = st === "approving"
+      ? `<button class="btn is-queued" aria-disabled="true">${glyph("queued", "Queued", { hide: true })}${esc(p.approve.queued)}</button>`
+      : `<button class="btn btn-primary" data-act="planapprove">${esc(p.approve.label)}</button>`;
+    return `<section class="box plan-gate" data-component="PlanGate" data-state="awaiting" aria-labelledby="pg-t">
+      <div class="pg-head" data-part="head">${glyph("attention", p.word)}<span class="mono pg-hash">${esc(p.hash)}</span></div>
+      <h2 class="pg-title" id="pg-t">${esc(p.title)}</h2>
+      <p class="pg-text" data-part="text">${esc(p.text)}</p>
+      <dl class="pg-facts" data-part="facts">${p.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="mono">${esc(v)}</dd></div>`).join("")}</dl>
+      <div class="pg-foot"><span class="pg-check" data-part="check">${glyph(p.check[0], p.check[1])}</span>
+        <span class="pg-acts" data-part="actions"><button class="btn btn-secondary" data-act="planrevise"${st === "approving" ? " disabled" : ""}>${esc(p.revise.label)}</button>${approve}</span></div>
+    </section>`;
+  }
+
+  function approvePlan() {
+    const p = F().plan;
+    S.plan[S.id] = "approving";
+    render();
+    toast(p.approve.toast);
+    const id = S.id;
+    later(1200, () => {
+      S.plan[id] = "approved";
+      Object.entries(D.features[id].plan.approved.filed).forEach(([tid, patch]) => { S.patch[tid] = { ...S.patch[tid], ...patch }; });
+      render();
+    });
+  }
+
+  function revisePlan() {
+    const r = F().plan.revise;
+    CC.openModal(`<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pr-t" data-component="PlanRevise">
+      <div class="dlg-head"><h2 id="pr-t">${esc(r.title)}</h2><button class="icon-btn" data-act="close" aria-label="Close">${icon("close")}</button></div>
+      <div class="dlg-body"><p>${esc(r.body)}</p><label class="sr" for="pr-note">Note for the planner</label><textarea id="pr-note" rows="4" placeholder="${esc(r.placeholder)}"></textarea></div>
+      <div class="dlg-foot"><button class="btn btn-quiet" data-act="close">Cancel</button><button class="btn btn-primary" data-act="plansend" disabled>${esc(r.send)}</button></div></div>`, "#pr-note");
+    $("#pr-note").addEventListener("input", (e) => { $("[data-act=plansend]").disabled = !e.target.value.trim(); });
+  }
+
   function recent() {
     return `<section aria-labelledby="h-recent"><div class="sec-head"><h2 id="h-recent">Recent</h2><a class="sec-aside link" href="activity.html">Activity ${icon("right")}</a></div>
       <ul class="recent">${F().recent.map(([g, text, time]) => `<li>${glyph(g, text, { hide: true })}<span>${esc(text)}</span><span class="recent-time">${esc(time)}</span></li>`).join("")}</ul></section>`;
@@ -144,13 +191,14 @@
     $(".ph-title").innerHTML = `<button class="fh-switch" data-act="switch" aria-haspopup="menu" aria-expanded="false">${esc(f.title)}${icon("down")}</button>`;
     $(".ph-sub").textContent = f.sub;
     $(".fh-meter .meter-fill").style.width = `${f.pct}%`;
+    $(".ph-actions").hidden = gated();
     $(".ph-tabs").innerHTML = VIEWS.map(([v, label]) => `<button class="tab" role="tab" id="tab-${v}" aria-controls="fv-panel" aria-selected="${S.view === v}" tabindex="${S.view === v ? 0 : -1}" data-act="view" data-view="${v}">${icon(v)}${label}</button>`).join("")
       + `<span class="ph-tabs-end fv-keys">${kbd("V")}<span>graph or board</span>${kbd("J")}${kbd("K")}<span>move</span>${kbd("↵")}<span>open</span></span>`;
     const inner = $(".page-inner");
     inner.setAttribute("aria-labelledby", `tab-${S.view}`);
     if (!inScope()) { inner.innerHTML = outOfScope(); return; }
     const body = S.view === "board" ? board() : S.view === "waves" || CC.PHONE ? waveList() : graph();
-    inner.innerHTML = strip() + body + recent();
+    inner.innerHTML = planGate() + strip() + body + recent();
   }
 
   function verbBtn(t, k, primary) {
@@ -391,7 +439,7 @@
     return true;
   }
 
-  app.innerHTML = `<aside class="rail" aria-label="Navigation and sessions"></aside>
+  app.innerHTML = `<aside class="rail" aria-label="Navigation and tickets"></aside>
     <main class="page">
       <header class="ph"><button class="icon-btn ph-menu" data-act="menu" aria-label="Menu">${icon("menu")}</button>
         <div class="ph-main"><h1 class="ph-title"></h1><span class="ph-sub"></span><span class="meter fh-meter" aria-hidden="true"><span class="meter-fill is-done"></span></span></div>
@@ -410,6 +458,14 @@
       if (act === "node") { e.preventDefault(); return select(t.dataset.node, true); }
       if (act === "panel") return closePanel();
       if (act === "verb") { e.preventDefault(); return runVerb(t.dataset.id, t.dataset.verb); }
+      if (act === "planapprove") return approvePlan();
+      if (act === "planrevise") return revisePlan();
+      if (act === "plansend") {
+        CC.closeModal();
+        S.plan[S.id] = "replanning";
+        render();
+        return toast(F().plan.revise.toast);
+      }
       if (act === "launch") return openLaunch();
       if (act === "launchpicked") return openLaunch([...S.picks]);
       if (act === "launchgo") return launchGo();

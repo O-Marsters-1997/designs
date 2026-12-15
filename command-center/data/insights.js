@@ -25,7 +25,7 @@
     M("command-center", "command-center", "#71", "Project filter for the rail", "Global view", 316),
     M("job-scraper", "olly/job-scraper", "job-scraper#33", "Introduce storetest", "Source adapters", 362),
     M("acme", "acme/api", "acme/api#2", "Extract the tax table", "Payments", 410),
-    M("command-center", "command-center", "#68", "Session index schema", "Global view", 482),
+    M("command-center", "command-center", "#68", "Ticket index schema", "Global view", 482),
     M("acme", "acme/web", "acme/web#6", "Add the billing settings page", "Payments", 578),
     M("job-scraper", "olly/job-scraper", "job-scraper#30", "Recorder for HTTP fixtures", "Source adapters", 650),
     M("acme", "acme/api", "acme/api#1", "Retry failed charges", "Payments", 818),
@@ -43,7 +43,7 @@
     const total = stages ? stages.reduce((n, s) => n + s[1], 0) : 1;
     return {
       ...m, tokens, pushes, conflicted, refreshed: conflicted || i % 4 === 1,
-      spend: Math.round(tokens * 6.2 / 1e4) / 100,
+      spend: Math.round(tokens * 13.64 / 1e4) / 100,
       wall: Math.round(900 + h(23) * 5400), tools: Math.round(30 + h(29) * 120), pct: (tokens / 5.2e6) * 100,
       stages: stages && stages.map(([label, w]) => ({ label, tokens: Math.round((w / total) * tokens) })),
     };
@@ -81,10 +81,10 @@
     { a: "acme/api#22", b: "acme/api#24", path: "internal/billing/invoice.go", feature: "Payments", project: "acme", days: 21 },
   ];
 
-  const SPENT_TODAY = { "command-center": 6.1, acme: 3.92, "job-scraper": 1.82 };
-  const BASE = { "command-center": 7.4, acme: 5.1, "job-scraper": 2.6 };
+  const SPENT_TODAY = { "command-center": 13.42, acme: 8.62, "job-scraper": 4 };
+  const BASE = { "command-center": 16.28, acme: 11.22, "job-scraper": 5.72 };
   const daily = (p, d) => (d === 0 ? SPENT_TODAY[p] : Math.round(BASE[p] * (0.55 + (((d * 7 + p.length * 3) % 11) / 10)) * 100) / 100);
-  const T212 = { hourly: { 22: 2.61, 23: 1.51 }, today: 4.12 };
+  const T212 = { hourly: { 22: 5.74, 23: 3.32 }, today: 9.06 };
   const HOURW = [1, 0, 0, 0, 0, 0, 0, 1, 3, 4, 6, 5, 4, 6, 7, 5, 4, 3, 2, 2, 3, 2, 3, 4];
   function hourly(p) {
     const fixed = p === "command-center" ? T212.hourly : {};
@@ -93,7 +93,7 @@
     return HOURW.map((w, i) => (fixed[i] != null ? fixed[i] : Math.round((left * w / wsum) * 100) / 100));
   }
 
-  const money = (v) => `$${v.toFixed(2)}`;
+  const money = (v) => `${v && v < 1 ? v.toFixed(1) : Math.round(v)}%`;
   const tok = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${Math.round(v / 1e3)}k` : `${Math.round(v)}`);
   const wall = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, "0")}m` : `${Math.floor(s / 60)}m`);
   const pct = (n, d) => `${d ? Math.round((n / d) * 100) : 0}%`;
@@ -168,16 +168,16 @@
     const bs = buckets(range);
     const t212 = ticketSeries(range, scope);
     const peak = Math.max(...spend);
-    const yc = ticks(peak * 1.1, (v) => `$${v % 1 ? v.toFixed(1) : v}`);
+    const yc = ticks(peak * 1.1, (v) => `${v % 1 ? v.toFixed(1) : v}%`);
     const cost = {
       yMax: yc.max, yTicks: yc.ticks,
       bars: bs.map((b, i) => ({
         label: b.label, tick: b.tick, value: spend[i], amount: money(spend[i]),
         other: Math.round((spend[i] - (t212 ? t212[i] : 0)) * 100) / 100, ticket: t212 ? t212[i] : 0, ticketAmount: money(t212 ? t212[i] : 0),
       })),
-      summary: `Spend per ${R.unit} over ${R.long}: ${money(total)} in total, highest ${money(peak)} at ${bs[spend.indexOf(peak)].label}.`,
+      summary: `Spend per ${R.unit} over ${R.long}: ${money(total)} of five-hour in total, highest ${money(peak)} at ${bs[spend.indexOf(peak)].label}.`,
       unitHead: range === "24h" ? "Hour" : "Day",
-      ticket: t212 ? { line: "$4.12 so far over 2 runs · launched 1h 24m ago · not merged yet", summary: "#212 Queue follow-ups while a run is going spent $4.12, all of it in the last two hours." } : null,
+      ticket: t212 ? { line: "9% of five-hour so far over 2 runs · launched 1h 24m ago · not merged yet", summary: "#212 Queue follow-ups while a run is going spent 9% of five-hour, all of it in the last two hours." } : null,
     };
 
     const perTicket = METRICS.map((m) => {
@@ -241,9 +241,9 @@
     return {
       sub: `${plural(rows.length, "merged ticket", "merged tickets")} in ${R.long} across ${plural(repos.length, "repo", "repos")}`,
       kpis: [
-        { label: "Spend", value: money(total), sub: delta(total, before) },
+        { label: "Spend, % of five-hour", value: money(total), sub: delta(total, before) },
         { label: "Merged tickets", value: String(rows.length), sub: `${plural(prev.length, "ticket", "tickets")} in ${R.prior}` },
-        { label: "Spend per merged ticket", value: rows.length ? money(total / rows.length) : "—", sub: rows.length ? `median ${money(median(rows.map((r) => r.spend)))} from launch to merge` : "Nothing merged yet" },
+        { label: "Spend per merged ticket", value: rows.length ? money(total / rows.length) : "—", sub: rows.length ? `median ${money(median(rows.map((r) => r.spend)))} of five-hour from launch to merge` : "Nothing merged yet" },
         { label: "First push green", value: rows.length ? pct(green, rows.length) : "—", sub: rows.length ? `${green} of ${plural(rows.length, "merged ticket", "merged tickets")}` : "Nothing merged yet" },
       ],
       cost, perTicket, rework, bands,
@@ -273,7 +273,7 @@
     byRange,
     ticket: {
       id: "212", ref: "#212", title: "Queue follow-ups while a run is going", href: "session.html?state=needs",
-      legend: "#212 Queue follow-ups while a run is going", other: "Every other ticket", open: "Open the session",
+      legend: "#212 Queue follow-ups while a run is going", other: "Every other ticket", open: "Open the ticket",
       outOfScope: "#212 is in command-center, outside this scope.", showIn: "Show it in command-center", clear: "Clear #212",
     },
     limits: {
@@ -284,7 +284,7 @@
       note: "Launching pauses at 100% of the five-hour limit. Readings come from the usage lines agents write while they run, so a window with no recent run has no reading.",
     },
     copy: {
-      cost: { title: "Cost over time", note: "Spend across every run in this scope, including runs that have not merged.", legend: "Spend" },
+      cost: { title: "Spend over time", note: "Spend across every run in this scope as a share of one five-hour window, including runs that have not merged.", legend: "Spend" },
       perTicket: { title: "Per merged ticket", note: "Each dot is one merged ticket, from launch to merge. The line is the median." },
       rework: { title: "Rework", note: "How many pushes merged tickets needed before CI went green, and what the extra pushes cost." },
       stages: { title: "Where a ticket's tokens go", note: "Share of tokens by stage, largest first.", byRepo: "By repo", source: "Stages: skills these tickets loaded", empty: "No recorded tickets in this range." },
@@ -295,8 +295,8 @@
       pairs: { title: "Should have been stacked", note: "Tickets in one feature, open at once, that conflicted on the same hand-written path.", empty: "No conflicting pairs in this range.", and: "and" },
       limits: { title: "Limits" },
       bands: "Merged tickets by pushes needed",
-      opens: "Opens the merged session for",
-      session: "Only #212 has a session in this prototype.",
+      opens: "Opens the merged ticket for",
+      session: "Only #212 has a ticket page in this prototype.",
     },
   };
 })();

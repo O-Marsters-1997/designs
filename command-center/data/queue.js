@@ -1,5 +1,5 @@
 (() => {
-  const FEAT = { talk: "Talk to a running agent", composer: "Composer pickers", rail: "Rail unread", billing: "Billing", testing: "Testing abstractions" };
+  const FEAT = { talk: "Talk to a running agent", composer: "Composer pickers", rail: "Factory hashes", billing: "Billing", testing: "Testing abstractions" };
   const PROJ = { talk: "command-center", composer: "command-center", rail: "command-center", billing: "acme", testing: "job-scraper" };
   const t = (id, featureId, ref, repo, title, stage, glyph, word, o = {}) => ({
     id, featureId, feature: FEAT[featureId], project: PROJ[featureId], ref, repo, title, stage, glyph, word, verbs: [], ...o,
@@ -8,29 +8,29 @@
   const armed = (line) => ({ glyph: "queued", word: "Armed", line, verbs: ["disarm"] });
 
   const tickets = [
-    t("t212", "talk", "#212", "command-center", "Queue follow-ups while a run is going", "review", "attention", "Needs you", { time: "2m", line: "Asks: combine two queued follow-ups into one prompt, or send them in order?", pr: "PR #212", href: "session.html?state=needs", verbs: ["session", "kill"], risk: "#212 · 1h 18m of work, worktree kept", killed }),
-    t("c214", "composer", "#214", "command-center", "Pick the default effort per repo", "review", "attention", "Ready for review", { time: "6m", line: "Every required check passed. 3 files changed, +48 −12.", pr: "PR #214", verbs: ["review"] }),
-    t("b12", "billing", "acme/api#12", "acme/api", "Retry the metrics endpoint", "review", "attention", "Ready for review", { time: "14m", line: "Every required check passed. 2 files changed, +31 −4.", pr: "PR #3", verbs: ["review"] }),
-    t("j42", "testing", "#42", "olly/job-scraper", "Share the failing-store doubles", "review", "attention", "Ready for review", { time: "48m", line: "Every required check passed. 4 files changed, +88 −61.", pr: "PR #18", verbs: ["review"] }),
+    t("t212", "talk", "#212", "command-center", "Queue follow-ups while a run is going", "review", "attention", "Parked", { time: "2m", line: "Parked with a question: combine two queued follow-ups into one prompt, or send them in order?", pr: "PR #212", href: "session.html?state=needs", verbs: ["session", "kill"], risk: "#212 · 1h 18m of work, worktree kept", killed }),
+    t("c214", "composer", "#214", "command-center", "Pick the default effort per repo", "review", "attention", "In review", { time: "6m", line: "Every required check passed. 3 files changed, +48 −12.", pr: "PR #214", verbs: ["review"] }),
+    t("b12", "billing", "acme/api#12", "acme/api", "Retry the metrics endpoint", "review", "attention", "In review", { time: "14m", line: "Every required check passed. 2 files changed, +31 −4.", pr: "PR #3", verbs: ["review"] }),
+    t("j42", "testing", "#42", "olly/job-scraper", "Share the failing-store doubles", "review", "attention", "In review", { time: "48m", line: "Every required check passed. 4 files changed, +88 −61.", pr: "PR #18", verbs: ["review"] }),
 
     t("b1", "billing", "acme/web#1", "acme/web", "Wire the config loader", "pr", "failed", "Failed", { time: "9m", line: "Conflicts with main. The branch no longer merges cleanly.", pr: "PR #4", verbs: ["resolve"], then: { stage: "working", glyph: "running", word: "Running", spin: true, line: "", last: "Rebasing onto main", turn: "turn 1", verbs: ["kill"] } }),
     t("j43", "testing", "#43", "olly/job-scraper", "Extract the transport recorder helper", "pr", "failed", "Failed", { time: "31m", line: "2 checks failing: go test ./queue/... and lint.", pr: "PR #19", verbs: ["rerun"], then: { stage: "working", glyph: "running", word: "Running", spin: true, line: "", last: "Re-running from the last green commit", turn: "turn 1", verbs: ["kill"] } }),
     t("b11", "billing", "acme/api#11", "acme/api", "Add the config loader", "pr", "running", "Checking", { time: "3m", line: "1 of 2 checks passed", pr: "PR #2", verbs: ["rerun"], then: { line: "Re-running checks · 0 of 2 passed" } }),
 
-    t("t215", "talk", "#215", "command-center", "Stream tool lines to the session tail", "working", "running", "Running", { spin: true, time: "12m", turn: "turn 9", last: "Edit apps/web/src/routes/session/Transcript.tsx", verbs: ["kill"], risk: "#215 · 12m of work, worktree kept", killed }),
+    t("t215", "talk", "#215", "command-center", "Stream tool lines to the ticket tail", "working", "running", "Running", { spin: true, time: "12m", turn: "turn 9", last: "Edit apps/web/src/routes/session/Transcript.tsx", verbs: ["kill"], risk: "#215 · 12m of work, worktree kept", killed }),
     t("c217", "composer", "#217", "command-center", "Drop the worktree picker", "working", "running", "Running", { spin: true, time: "27m", turn: "turn 14", last: "Read apps/web/src/routes/session/Composer.tsx", verbs: ["kill"], risk: "#217 · 27m of work, worktree kept", killed }),
-    t("r216", "rail", "#216", "command-center", "Persist a last-seen marker per session", "working", "running", "Running", { spin: true, time: "4m", turn: "turn 3", last: "Ran go test ./apps/server/internal/store/...", verbs: ["kill"], risk: "#216 · 4m of work, worktree kept", killed }),
+    t("r216", "rail", "#216", "command-center", "Store the factory hash on each launch", "working", "running", "Running", { spin: true, time: "4m", turn: "turn 3", last: "Ran go test ./apps/server/internal/store/...", verbs: ["kill"], risk: "#216 · 4m of work, worktree kept", killed }),
     t("b2", "billing", "acme/web#2", "acme/web", "Wire the metrics endpoint", "working", "running", "Running", { spin: true, time: "1h 15m", turn: "turn 4", last: "Edit src/metrics/endpoint.ts", verbs: ["kill"], risk: "acme/web#2 · 1h 15m of work, worktree kept", killed }),
     t("j41", "testing", "#41", "olly/job-scraper", "Adopt RunGolden across source adapters", "working", "running", "Running", { spin: true, time: "6m", turn: "turn 14", last: "Edit sources/greenhouse/adapter_test.go", verbs: ["kill"], risk: "#41 · 6m of work, worktree kept", killed }),
 
     t("b13", "billing", "acme/api#13", "acme/api", "Add the invoice PDF export", "ready", "queued", "Ready", { time: "2h", line: "No blockers", verbs: ["launch"], launch: true, then: { stage: "working", glyph: "running", word: "Running", spin: true, line: "", last: "Starting in a fresh worktree from origin/main", turn: "turn 1", time: "now", verbs: ["kill"] } }),
     t("j46", "testing", "#46", "olly/job-scraper", "Snapshot-test the digest email", "ready", "queued", "Ready", { time: "50m", line: "No blockers", verbs: ["launch"], launch: true, then: { glyph: "queued", word: "Launch queued", line: "Waits for a free slot", verbs: [] } }),
 
-    t("c218", "composer", "#218", "command-center", "Model chip defaults from the session", "blocked", "queued", "Armed", { time: "27m", line: "Armed · launches when #217 merges", verbs: ["disarm"], then: { word: "Blocked", line: "After #217", verbs: ["arm"] } }),
-    t("r219", "rail", "#219", "command-center", "Unread dot in rail rows", "blocked", "queued", "Blocked", { time: "4m", line: "After #216", verbs: ["arm"], then: armed("Armed · launches when #216 merges") }),
+    t("c218", "composer", "#218", "command-center", "Model chip defaults from the ticket", "blocked", "queued", "Armed", { time: "27m", line: "Armed · launches when #217 merges", verbs: ["disarm"], then: { word: "Blocked", line: "After #217", verbs: ["arm"] } }),
+    t("r219", "rail", "#219", "command-center", "Show the factory hash in the ticket header", "blocked", "queued", "Blocked", { time: "4m", line: "After #216", verbs: ["arm"], then: armed("Armed · launches when #216 merges") }),
     t("t221", "talk", "#221", "command-center", "Withdraw a queued follow-up", "blocked", "queued", "Blocked", { time: "1h", line: "After #212", verbs: ["arm"], then: armed("Armed · launches when #212 merges") }),
     t("t222", "talk", "#222", "command-center", "Drain follow-ups after a restart", "blocked", "queued", "Blocked", { time: "1h", line: "After #212, #215", verbs: ["arm"], then: armed("Armed · launches when #212 and #215 merge") }),
-    t("r220", "rail", "#220", "command-center", "Mark a session read on open", "blocked", "queued", "Blocked", { time: "4m", line: "After #219", verbs: ["arm"], then: armed("Armed · launches when #219 merges") }),
+    t("r220", "rail", "#220", "command-center", "Compare runs across two factory hashes", "blocked", "queued", "Blocked", { time: "4m", line: "After #219", verbs: ["arm"], then: armed("Armed · launches when #219 merges") }),
     t("b3", "billing", "acme/web#3", "acme/web", "Document the audit log", "blocked", "queued", "Blocked", { time: "40m", line: "After acme/web#1, acme/web#2", verbs: ["arm"], then: armed("Armed · launches when web#1 and web#2 merge") }),
     t("j44", "testing", "#44", "olly/job-scraper", "Fold handler tests into handlerstest", "blocked", "queued", "Blocked", { time: "48m", line: "After #42", verbs: ["arm"], then: armed("Armed · launches when #42 merges") }),
 
@@ -62,13 +62,13 @@
   const lane = (key, name, project, total, marks, segs) => ({ key, name, project, total, marks, segs });
 
   window.VIEW = window.VIEW || {};
-  window.VIEW.factory = {
-    title: "Factory",
+  window.VIEW.queue = {
+    title: "Queue",
     sub: {
-      all: "5 agents working · 4 up next · 5 of 6 slots in use",
-      "command-center": "3 agents working · 2 up next · 5 of 6 slots in use",
-      acme: "1 agent working · 1 up next · 5 of 6 slots in use",
-      "job-scraper": "1 agent working · 1 up next · 5 of 6 slots in use",
+      all: "5 building · 4 up next · 5 of 6 slots in use",
+      "command-center": "3 building · 2 up next · 5 of 6 slots in use",
+      acme: "1 building · 1 up next · 5 of 6 slots in use",
+      "job-scraper": "1 building · 1 up next · 5 of 6 slots in use",
     },
     launchReady: {
       all: { label: "Launch 2 ready", ids: ["b13", "j46"], toast: "Launch queued for acme/api#13 and #46. One takes the free slot; the other waits for the next." },
@@ -113,7 +113,7 @@
     features: [
       { id: "talk", project: "command-center", title: "Talk to a running agent", line: "Wave 2 of 3 · 3 of 7 merged", pct: 43, href: "feature.html?id=talk", waves: [["done", "Wave 1 · merged"], ["attention", "Wave 2 · 1 needs you, 1 running"], ["queued", "Wave 3 · 2 blocked"]], next: "Wave 3 unlocks when #212 and #215 merge." },
       { id: "composer", project: "command-center", title: "Composer pickers", line: "Wave 1 of 2 · 1 of 4 merged", pct: 25, href: "feature.html?id=composer", waves: [["running", "Wave 1 · 1 merged, 1 running"], ["attention", "Wave 2 · 1 to review, 1 armed"]], next: "#218 launches when #217 merges." },
-      { id: "rail", project: "command-center", title: "Rail unread", line: "Wave 1 of 3 · 0 of 3 merged", pct: 0, href: "feature.html?id=rail", waves: [["running", "Wave 1 · 1 running"], ["queued", "Wave 2 · 1 blocked"], ["queued", "Wave 3 · 1 blocked"]], next: "Wave 2 unlocks when #216 merges." },
+      { id: "rail", project: "command-center", title: "Factory hashes", line: "Wave 1 of 3 · 0 of 3 merged", pct: 0, href: "feature.html?id=rail", waves: [["running", "Wave 1 · 1 running"], ["queued", "Wave 2 · 1 blocked"], ["queued", "Wave 3 · 1 blocked"]], next: "Wave 2 unlocks when #216 merges." },
       { id: "billing", project: "acme", title: "Billing", line: "Wave 2 of 3 · 1 of 7 merged", pct: 14, href: "feature.html?id=billing", waves: [["done", "Wave 1 · merged"], ["failed", "Wave 2 · 1 failed, 1 to review, 2 running, 1 ready"], ["queued", "Wave 3 · 1 blocked"]], next: "Wave 3 unlocks when acme/web#1 and acme/web#2 merge." },
       { id: "testing", project: "job-scraper", title: "Testing abstractions", line: "Wave 1 of 2 · 0 of 5 merged", pct: 0, href: "feature.html?id=testing", waves: [["failed", "Wave 1 · 1 failed, 1 to review, 1 running, 1 ready"], ["queued", "Wave 2 · 1 blocked"]], next: "Wave 2 unlocks when #42 merges." },
     ],
@@ -126,9 +126,9 @@
     columns: [
       { key: "blocked", glyph: "queued", word: "Blocked", empty: "Nothing waits on a blocker" },
       { key: "ready", glyph: "queued", word: "Ready", empty: "Nothing ready to launch" },
-      { key: "working", glyph: "running", word: "Agent working", empty: "No agents running" },
+      { key: "working", glyph: "running", word: "Building", empty: "Nothing building" },
       { key: "pr", glyph: "running", word: "PR and checks", empty: "No PRs in checks" },
-      { key: "review", glyph: "attention", word: "Review me", empty: "Nothing waiting on you" },
+      { key: "review", glyph: "attention", word: "Needs you", empty: "Nothing waiting on you" },
       { key: "merged", glyph: "done", word: "Merged", empty: "Nothing merged yet" },
     ],
     blockedCap: 4,
@@ -145,7 +145,7 @@
       feature: [
         lane("talk", "Talk to a running agent", "command-center", "7", [["running", "1 working"], ["attention", "1 needs you"]], seg(2, 0, 1, 0, 1, 3)),
         lane("composer", "Composer pickers", "command-center", "4", [["running", "1 working"], ["attention", "1 to review"]], seg(1, 0, 1, 0, 1, 1)),
-        lane("rail", "Rail unread", "command-center", "3", [["running", "1 working"]], seg(2, 0, 1, 0, 0, 0)),
+        lane("rail", "Factory hashes", "command-center", "3", [["running", "1 working"]], seg(2, 0, 1, 0, 0, 0)),
         lane("billing", "Billing", "acme", "7", [["running", "1 working"], ["failed", "1 needs you"]], seg(1, 1, 1, 2, 1, 1)),
         lane("testing", "Testing abstractions", "job-scraper", "5", [["running", "1 working"], ["failed", "1 needs you"]], seg(1, 1, 1, 1, 1, 0)),
       ],
@@ -157,11 +157,11 @@
       ],
     },
     chips: {
-      feature: [["talk", "Talk to a running agent", "command-center", "7"], ["composer", "Composer pickers", "command-center", "4"], ["rail", "Rail unread", "command-center", "3"], ["billing", "Billing", "acme", "7"], ["testing", "Testing abstractions", "job-scraper", "5"]],
+      feature: [["talk", "Talk to a running agent", "command-center", "7"], ["composer", "Composer pickers", "command-center", "4"], ["rail", "Factory hashes", "command-center", "3"], ["billing", "Billing", "acme", "7"], ["testing", "Testing abstractions", "job-scraper", "5"]],
       repo: [["repo:command-center", "command-center", "command-center", "14"], ["repo:acme/web", "acme/web", "acme", "3"], ["repo:acme/api", "acme/api", "acme", "4"], ["repo:olly/job-scraper", "olly/job-scraper", "job-scraper", "5"]],
     },
     verbs: {
-      session: { label: "Open session", act: "session" },
+      session: { label: "Open ticket", act: "session" },
       review: { label: "Review", act: "toast", toast: "Opens the review for {ref}" },
       launch: { label: "Launch", act: "queue", queued: "Launch queued" },
       arm: { label: "Arm", act: "queue", queued: "Arm queued" },
@@ -171,7 +171,7 @@
       kill: { label: "Kill", act: "confirm", queued: "Kill queued", danger: true, risk: "work in progress", confirm: "Kill stops the agent on its next tick. The worktree and branch stay, so you can re-run it later." },
     },
     pendingLine: "Queued · the loop acts on its next tick",
-    sessionToast: "Only #212 has a session in this prototype.",
+    sessionToast: "Only #212 has a ticket page in this prototype.",
     prToast: "Opens {pr} for {ref} on GitHub",
     tickets,
   };

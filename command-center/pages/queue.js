@@ -1,9 +1,9 @@
 (() => {
-  const D = window.VIEW.factory;
+  const D = window.VIEW.queue;
   const { icon, esc, glyph, $, $$, later, toast } = CC;
   const P = CC.params;
   const app = document.getElementById("app");
-  const TABS = [["queue", "Queue", "launch"], ["pipeline", "Pipeline", "board"]];
+  const TABS = [["queue", "Up next", "launch"], ["pipeline", "Pipeline", "board"]];
   const LANE_OF = { project: (t) => t.project, feature: (t) => t.featureId, repo: (t) => `repo:${t.repo}` };
 
   const S = {
@@ -201,17 +201,17 @@
     });
   }
 
-  app.innerHTML = `<aside class="rail" aria-label="Navigation and sessions"></aside>
+  app.innerHTML = `<aside class="rail" aria-label="Navigation and tickets"></aside>
     <main class="page">
       <header class="ph"><button class="icon-btn ph-menu" data-act="menu" aria-label="Menu">${icon("menu")}</button>
         <div class="ph-main"><h1 class="ph-title">${esc(D.title)}</h1><span class="ph-sub"></span></div>
         <div class="ph-actions"></div></header>
-      <div class="ph-tabs" role="tablist" aria-label="Factory views"></div>
+      <div class="ph-tabs" role="tablist" aria-label="Queue views"></div>
       <div class="page-scroll"><div class="page-inner fx" role="tabpanel" id="fx-panel"></div></div>
     </main>`;
 
   CC.boot({
-    page: "factory",
+    page: "queue",
     onScope: () => { S.filter = ""; render(); },
     onAct: (act, t, e) => {
       if (act === "tab") { S.tab = t.dataset.tab; return render(); }

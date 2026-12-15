@@ -269,7 +269,7 @@
   const render = () => (repoParam ? renderDetail() : renderList());
 
   const crumb = repoParam ? `<a class="ph-crumb" href="projects.html">Projects ${icon("chevron")}</a>` : "";
-  app.innerHTML = `<aside class="rail" aria-label="Navigation and sessions"></aside>
+  app.innerHTML = `<aside class="rail" aria-label="Navigation and tickets"></aside>
     <main class="page">
       <header class="ph"><button class="icon-btn ph-menu" data-act="menu" aria-label="Menu">${icon("menu")}</button>
         <div class="ph-main">${crumb}<h1 class="ph-title">${esc(V.title)}</h1><span class="ph-sub"></span></div>
@@ -291,7 +291,7 @@
       if (act === "newproject") return newProjectDialog();
       if (act === "github") return toast(`Opens ${n} settings on GitHub`);
       if (act === "pr") return toast(`Opens PR ${t.dataset.pr} on GitHub`);
-      if (act === "session") return toast(`Opens ${t.dataset.ref}. Only #212 has a session in this prototype.`);
+      if (act === "session") return toast(`Opens ${t.dataset.ref}. Only #212 has a ticket page in this prototype.`);
       if (act === "import") {
         const key = `${n}:import:${t.dataset.i}`;
         const o = repo(n).offers[+t.dataset.i];

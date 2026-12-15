@@ -45,7 +45,7 @@
   const TABS = [
     { id: "all", label: "All open" },
     { id: "needs", label: "Needs you" },
-    { id: "running", label: "Running" },
+    { id: "running", label: "Building" },
     { id: "ready", label: "Ready" },
     { id: "blocked", label: "Blocked" },
     { id: "done", label: "Done" },
@@ -145,7 +145,7 @@
     CC.$(".tk-body").innerHTML = body;
   }
 
-  app.innerHTML = `<aside class="rail" aria-label="Navigation and sessions"></aside>
+  app.innerHTML = `<aside class="rail" aria-label="Navigation and tickets"></aside>
     <main class="page">
       <header class="ph"><button class="icon-btn ph-menu" data-act="menu" aria-label="Menu">${CC.icon("menu")}</button>
         <div class="ph-main"><h1 class="ph-title">Tickets</h1><span class="ph-sub"></span></div>

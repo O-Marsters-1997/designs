@@ -114,7 +114,7 @@
     queue(t, v);
   }
 
-  app.innerHTML = `<aside class="rail" aria-label="Navigation and sessions"></aside>
+  app.innerHTML = `<aside class="rail" aria-label="Navigation and tickets"></aside>
     <main class="page">
       <header class="ph"><button class="icon-btn ph-menu" data-act="menu" aria-label="Menu">${icon("menu")}</button>
         <div class="ph-main"><h1 class="ph-title">${esc(V.title)}</h1><span class="ph-sub"></span></div>
@@ -138,7 +138,7 @@
       if (act === "tab") { ui.tab = t.dataset.tab; return render(); }
       if (act === "group") { ui.group = t.dataset.group; return render(); }
       if (act === "clearq") { ui.q = ""; $("#tk-q").value = ""; return render(); }
-      if (act === "session") return toast(`Opens ${t.dataset.ref}. Only #212 has a session in this prototype.`);
+      if (act === "session") return toast(`Opens ${t.dataset.ref}. Only #212 has a ticket page in this prototype.`);
       if (act === "pr") return toast(`Opens PR ${t.dataset.pr} on GitHub`);
       if (act === "sel") { if (t.checked) ui.sel.add(t.dataset.id); else ui.sel.delete(t.dataset.id); return render(); }
       if (act === "selclear") { ui.sel.clear(); return render(); }

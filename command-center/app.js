@@ -34,7 +34,7 @@
     effort: F.session.effort,
     queued: [...(F.queued[START] || [])],
     replies: [],
-    run2Folded: START === "done",
+    run2Folded: START === "done" || START === "review",
     run3: null,
     chip: null,
     pending: new Set(),
@@ -59,9 +59,8 @@
   const live = () => S.state === "running";
 
   const OR = window.ORCA;
-  S.ft = { open: new Set(["apps", "apps/server", "apps/server/internal", "apps/server/internal/loop", "docs", "docs/adr"]), q: "", mode: "names" };
-  S.view = params.get("file") ? { path: params.get("file"), mode: params.get("view") || "" } : null;
-  if (!PHONE && S.mode !== "review") { S.panel = true; S.tab = params.get("tab") || "files"; }
+  S.view = params.get("file") && F.diff.files.some((f) => f.path === params.get("file")) ? { path: params.get("file") } : null;
+  if (!PHONE && S.mode !== "review") { S.panel = true; S.tab = params.get("tab") || "diff"; }
 
   const pathFile = (p) => F.diff.files.find((x) => x.path === p);
   const statusOf = (p) => { const f = pathFile(p); return f ? (f.hunks[0].rows.every((r) => r.k === "+") ? "A" : "M") : ""; };
@@ -110,43 +109,6 @@
     return { lang: langOf(path), lines };
   }
 
-  function mdRender(src) {
-    const inline = (s) => esc(s)
-      .replace(/`([^`]+)`/g, "<code>$1</code>")
-      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="#" data-act="toast" data-toast="Opens $2">$1</a>');
-    const lines = src.split("\n");
-    let html = "", i = 0;
-    while (i < lines.length) {
-      const l = lines[i];
-      const fence = l.match(/^```(\w*)/);
-      if (fence) {
-        const body = [];
-        while (++i < lines.length && !lines[i].startsWith("```")) body.push(lines[i]);
-        i++;
-        html += `<pre class="md-code"><code>${body.map((b) => hl(b, fence[1])).join("\n")}</code></pre>`;
-        continue;
-      }
-      const h = l.match(/^(#{1,3}) (.*)/);
-      if (h) { html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`; i++; continue; }
-      const list = l.match(/^(- |\d+\. )/);
-      if (list) {
-        const tag = list[1] === "- " ? "ul" : "ol";
-        const items = [];
-        while (i < lines.length && /^(- |\d+\. )/.test(lines[i])) items.push(lines[i++].replace(/^(- |\d+\. )/, ""));
-        html += `<${tag}>${items.map((x) => `<li>${inline(x)}</li>`).join("")}</${tag}>`;
-        continue;
-      }
-      if (l.startsWith("> ")) { html += `<blockquote>${inline(l.slice(2))}</blockquote>`; i++; continue; }
-      if (!l.trim()) { i++; continue; }
-      const para = [];
-      while (i < lines.length && lines[i].trim() && !/^(#|- |\d+\. |> |```)/.test(lines[i])) para.push(lines[i++]);
-      html += `<p>${inline(para.join(" "))}</p>`;
-    }
-    return html;
-  }
-
   const VERB_ICON = { Read: "file", Edit: "pencil", Ran: "terminal", Search: "search" };
 
   function outBlock(r) {
@@ -164,13 +126,12 @@
       const src = sourceOf(r.target);
       body = src.lines.filter((x) => !x.gap).map((x) => `<span class="o-c"><i>${x.n}</i>${hl(x.text, src.lang)}</span>`).join("");
       n = src.lines.length;
-      open = r.target;
     } else {
       body = esc(r.verb === "Read" ? `Read ${r.target.split("/").pop()} into context.` : "Finished with no output.");
       n = 1;
     }
     const more = n > 9 ? `<button class="ot-more" data-act="otmore">Show full output</button>` : "";
-    const link = open ? `<button class="ot-open" data-act="ft" data-path="${esc(open)}" data-mode="${r.verb === "Edit" ? "diff" : "source"}">${icon("files")}Open in the side panel</button>` : "";
+    const link = open ? `<button class="ot-open" data-act="ft" data-path="${esc(open)}">${icon("changes")}Open the diff</button>` : "";
     return `<div class="ot-out" data-full="${n <= 9}"><pre class="mono">${body}</pre></div><div class="ot-acts">${more}${link}</div>`;
   }
 
@@ -188,63 +149,38 @@
       <div class="fold"><div class="tg-rows">${g.rows.map((r) => orcaRow(r)).join("")}</div></div></div>`;
   }
 
-  function worked(id, label, dur, items, finalHtml = "", foot = "") {
+  function stepBlock(s, live = false) {
+    const g = live ? glyph("running", "Building", { hide: true, spin: true }) : glyph(s.glyph, s.exit, { hide: true });
+    const what = s.kind === "command" ? `<span class="step-what mono">${esc(s.command)}</span>` : `<span class="step-what">${esc(s.model)}</span>`;
+    const facts = [live ? "" : s.exit, s.duration, s.spend].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("");
+    const handoff = s.handoff ? `<aside class="handoff" data-component="Handoff">
+        <div class="handoff-head">${icon("right")}<span>Handoff to <b class="mono">${esc(s.handoff.to)}</b></span><span class="handoff-path mono">${esc(s.handoff.path)}</span></div>
+        <p>${md(s.handoff.text)}</p></aside>` : "";
+    return `<section class="step" data-component="StepBlock" data-kind="${s.kind}"${live ? " data-live" : ""}>
+        <header class="step-head" data-part="head">${g}<b class="step-name mono">${esc(s.name)}</b>${what}${s.resumes ? `<span class="step-meta">${esc(s.resumes)}</span>` : ""}<span class="step-facts">${facts}</span></header>
+        <div class="step-body">${s.items.map(item).join("")}</div>
+      </section>${handoff}`;
+  }
+
+  function worked(id, label, dur, steps, finalHtml = "", foot = "") {
     return `<div class="rc wk" id="${id}" data-open="false">
       <button class="wk-head rc-toggle" data-act="rc" aria-expanded="false"><span>Worked for ${esc(dur)}</span>${icon("down", "rc-chev")}<span class="wk-label">${esc(label)}</span></button>
-      <div class="fold"><div class="run-body">${items.map(item).join("")}</div></div>
+      <div class="fold"><div class="run-body">${steps.map((s) => stepBlock(s)).join("")}</div></div>
       ${finalHtml}${foot}</div>`;
   }
 
+  function run2Steps(end) {
+    const r2 = F.run2;
+    return [{ ...r2.step, glyph: end.glyph, exit: end.exit, duration: end.duration, spend: end.spend, items: r2.step.items.concat(end.items) }, ...(end.steps || [])];
+  }
+
   function orcaRun2() {
-    const r2 = F.run2, end = r2.endings[S.ending] || [];
-    if (S.ending === "running") {
-      return `<div class="run wk is-live" id="run2"><div class="wk-head">${glyph("running", "Working", { hide: true, spin: true })}<span>Working for ${esc(SHELL.rail.current.trail.running.text)}</span><span class="wk-label">${esc(r2.label)}</span></div>
-        <div class="run-body">${r2.items.concat(end).map(item).join("")}</div></div>`;
+    const r2 = F.run2, end = r2.endings[S.ending] || r2.endings.needs;
+    if (end.live) {
+      return `<div class="run wk is-live" id="run2"><div class="wk-head">${glyph("running", "Building", { hide: true, spin: true })}<span>Building for ${esc(SHELL.rail.current.trail.running.text)}</span><span class="wk-label">${esc(r2.label)}</span></div>
+        <div class="run-body">${stepBlock({ ...r2.step, items: r2.step.items.concat(end.items) }, true)}</div></div>`;
     }
-    const finals = end.filter((x) => x.kind === "prose");
-    return worked("run2", r2.label, r2.card.duration, r2.items.concat(end.filter((x) => x.kind !== "prose")), finals.map(item).join(""));
-  }
-
-  function filesTree() {
-    if (S.ft.q) {
-      const q = S.ft.q.toLowerCase();
-      const all = [];
-      const walk = (n, pre) => { const p = pre ? `${pre}/${n.name}` : n.name; if (n.children) n.children.forEach((c) => walk(c, p)); else all.push(p); };
-      OR.tree.forEach((n) => walk(n, ""));
-      if (S.ft.mode === "contents") {
-        const hits = [];
-        all.forEach((p) => (sourceOf(p)?.lines || []).forEach((l) => { if (l.text && l.text.toLowerCase().includes(q)) hits.push({ p, l }); }));
-        if (!hits.length) return `<p class="ft-empty">No file contains “${esc(S.ft.q)}”.</p>`;
-        return hits.slice(0, 40).map(({ p, l }) => `<button class="ft-hit" data-act="ft" data-path="${esc(p)}" data-mode="source"><span class="ft-hit-path mono">${esc(p)}<i>:${l.n}</i></span><span class="ft-hit-line mono">${esc(l.text.trim())}</span></button>`).join("");
-      }
-      const hits = all.filter((p) => p.toLowerCase().includes(q));
-      if (!hits.length) return `<p class="ft-empty">No file name matches “${esc(S.ft.q)}”.</p>`;
-      return hits.map((p) => ftRow({ name: p.split("/").pop() }, p, 0, p.split("/").slice(0, -1).join("/"))).join("");
-    }
-    let html = "";
-    const walk = (n, pre, depth) => {
-      const p = pre ? `${pre}/${n.name}` : n.name;
-      html += ftRow(n, p, depth);
-      if (n.children && S.ft.open.has(p)) n.children.forEach((c) => walk(c, p, depth + 1));
-    };
-    OR.tree.forEach((n) => walk(n, "", 0));
-    return html;
-  }
-
-  function ftRow(n, p, depth, hint = "") {
-    const dir = !!n.children;
-    const changed = dir ? F.diff.files.some((f) => f.path.startsWith(`${p}/`)) : statusOf(p);
-    const ic = dir ? "folder" : p.endsWith(".md") ? "filemd" : /\.(go|tsx?|sql|js)$/.test(p) ? "filecode" : "file";
-    const mark = n.ignored ? icon("ignored", "ft-ign") : dir ? (changed ? '<span class="ft-dot" aria-label="Has changes"></span>' : "") : changed ? `<span class="ft-st" data-st="${changed}" aria-label="${changed === "A" ? "Added" : "Modified"}">${changed}</span>` : "";
-    const cur = S.view && S.view.path === p ? ' aria-current="true"' : "";
-    return `<button class="ft-row${n.ignored ? " is-ignored" : ""}${changed && !n.ignored ? " is-changed" : ""}" data-act="ft" data-path="${esc(p)}"${dir ? ` aria-expanded="${S.ft.open.has(p)}"` : ""}${cur} style="--d:${depth}">
-      <span class="ft-chev">${dir ? icon("chevron") : ""}</span>${icon(ic, "ft-ic")}<span class="ft-name">${esc(n.name)}${hint ? `<i>${esc(hint)}</i>` : ""}</span>${mark}</button>`;
-  }
-
-  function codeView(src) {
-    return `<div class="cv" role="table" aria-label="Source">${src.lines.map((l) => l.gap
-      ? `<div class="cv-gap">${icon("expand")}${l.gap} unchanged ${l.gap === 1 ? "line" : "lines"}</div>`
-      : `<div class="cv-ln${l.add ? " is-add" : ""}${l.delBefore ? " is-delb" : ""}" id="cv-${l.n}"><span class="cv-n">${l.n}</span><span class="cv-t">${hl(l.text, src.lang) || " "}</span></div>`).join("")}</div>`;
+    return worked("run2", r2.label, r2.card.duration, run2Steps(end), end.final ? `<p class="prose">${md(end.final)}</p>` : "");
   }
 
   function diffView(f) {
@@ -253,25 +189,17 @@
   }
 
   function viewer() {
-    const v = S.view, src = sourceOf(v.path), df = pathFile(v.path), isMd = v.path.endsWith(".md");
-    const modes = [...(isMd && src ? [["preview", "eye", "Preview"]] : []), ...(src ? [["source", "code", "Source"]] : []), ...(df ? [["diff", "changes", "Changes"]] : [])];
-    const mode = modes.some((m) => m[0] === v.mode) ? v.mode : modes[0]?.[0];
+    const v = S.view, df = pathFile(v.path);
     const parts = v.path.split("/");
     const st = statusOf(v.path);
-    const body = !mode
-      ? `<div class="vw-empty">${icon("file")}<b>${esc(parts.at(-1))}</b><span>This file isn’t part of the session fixture, so there’s nothing to show. Try a changed file or a markdown doc.</span></div>`
-      : mode === "preview" ? `<article class="mdv">${mdRender(OR.files[v.path])}</article>`
-      : mode === "diff" ? diffView(df) : codeView(src);
-    const meta = mode === "diff" ? `<span class="diffstat mono"><span class="add">${df.add}</span> <span class="del">${df.del}</span></span>` : src ? `<span class="vw-lines">${src.lines.filter((l) => !l.gap).length} lines</span>` : "";
     return `<div class="vw-bar">
-        ${icon(parts.at(-1).endsWith(".md") ? "filemd" : "filecode", "vw-ic")}
+        ${icon("filecode", "vw-ic")}
         <span class="vw-path mono" title="${esc(v.path)}"><b>${esc(parts.at(-1))}</b><span class="df-dir">${esc(parts.slice(0, -1).join("/"))}</span></span>
-        ${st ? `<span class="ft-st" data-st="${st}">${st}</span>` : ""}
-        <div class="vw-modes" role="group" aria-label="View">${modes.map(([id, ic, label]) => `<button class="icon-btn" data-act="vwmode" data-mode="${id}" aria-pressed="${mode === id}" aria-label="${label}" title="${label}">${icon(ic)}</button>`).join("")}</div>
-        <button class="icon-btn" data-act="vwclose" aria-label="Close the file" title="Close  Esc">${icon("close")}</button>
+        <span class="ft-st" data-st="${st}">${st}</span>
+        <button class="icon-btn" data-act="vwclose" aria-label="Close the diff" title="Close  Esc">${icon("close")}</button>
       </div>
-      <div class="vw-sub">${meta}<span class="spacer"></span><button class="btn btn-quiet" data-act="toast" data-toast="Copied ${esc(v.path)}">${icon("copy")}Copy path</button><button class="btn btn-quiet" data-act="toast" data-toast="Opens ${esc(parts.at(-1))} in VS Code">${icon("external")}Open in editor</button></div>
-      <div class="vw-body" data-mode="${mode || "empty"}">${body}</div>`;
+      <div class="vw-sub"><span class="diffstat mono"><span class="add">${df.add}</span> <span class="del">${df.del}</span></span><span class="spacer"></span><button class="btn btn-quiet" data-act="toast" data-toast="Copied ${esc(v.path)}">${icon("copy")}Copy path</button><button class="btn btn-quiet" data-act="toast" data-toast="Opens ${esc(parts.at(-1))} in VS Code">${icon("external")}Open in editor</button></div>
+      <div class="vw-body" data-mode="diff">${diffView(df)}</div>`;
   }
 
   function changesPane() {
@@ -279,21 +207,23 @@
     return `<div class="pn-section"><h3>${d.total.files}<span class="h-aside diffstat mono"><span class="add">${d.total.add}</span> <span class="del">${d.total.del}</span></span></h3>
       <div class="chg">${fileOrder.map((id) => {
         const f = fileById[id], st = statusOf(f.path);
-        return `<button class="chg-row" data-act="ft" data-path="${esc(f.path)}" data-mode="diff"${S.view?.path === f.path ? ' aria-current="true"' : ""}><span class="ft-st" data-st="${st}">${st}</span><span class="df-path mono"><b>${esc(f.name)}</b><span class="df-dir">${esc(f.dir)}</span></span>${f.protected ? icon("shield", "chg-shield") : ""}<span class="diffstat mono"><span class="add">${f.add}</span> <span class="del">${f.del}</span></span></button>`;
+        return `<button class="chg-row" data-act="ft" data-path="${esc(f.path)}"${S.view?.path === f.path ? ' aria-current="true"' : ""}><span class="ft-st" data-st="${st}">${st}</span><span class="df-path mono"><b>${esc(f.name)}</b><span class="df-dir">${esc(f.dir)}</span></span>${f.protected ? icon("shield", "chg-shield") : ""}<span class="diffstat mono"><span class="add">${f.add}</span> <span class="del">${f.del}</span></span></button>`;
       }).join("")}</div>
-      <button class="btn btn-secondary pn-cta" data-act="review">Open the review${kbd("D")}</button></div>`;
+      <button class="btn btn-secondary pn-cta" data-act="review">${esc(F.review.title)}${kbd("D")}</button></div>`;
   }
 
+  const verifyRows = () => F.checks.base.concat(F.checks.extra[S.state] || []);
+
   function checksPane() {
-    const checks = (S.state === "failed" ? F.checks.failed : []).concat(F.checks.base);
-    return `<div class="pn-section"><h3>CI on #${F.session.pr.number}<span class="h-aside">${checks.filter((c) => c.glyph === "done").length} of ${checks.length} passed</span></h3>
-      <table class="tbl"><tbody>${checks.map((c) => `<tr><td>${glyph(c.glyph, c.word)}</td><td>${esc(c.name)}</td><td class="muted">${esc(c.attempt)}</td><td class="num">${esc(c.time)}</td></tr>`).join("")}</tbody></table></div>`;
+    const rows = verifyRows();
+    return `<div class="pn-section"><h3>${esc(F.checks.title)}</h3><p class="pn-note">${esc(F.checks.note)}</p>
+      <table class="tbl"><tbody>${rows.map((c) => `<tr><td>${glyph(c.glyph, c.word)}</td><td class="mono">${esc(c.name)}</td><td class="muted">${esc(c.attempt)}</td><td class="num mono">${esc(c.exit)}</td><td class="num">${esc(c.time)}</td></tr>`).join("")}</tbody></table></div>`;
   }
 
   function paintDrawer() {
     app.dataset.viewer = S.view ? "on" : "off";
     $(".drawer").innerHTML = S.view ? viewer() : "";
-    $$(".ft-row, .chg-row").forEach((r) => {
+    $$(".chg-row").forEach((r) => {
       if (S.view && r.dataset.path === S.view.path) r.setAttribute("aria-current", "true");
       else r.removeAttribute("aria-current");
     });
@@ -301,25 +231,19 @@
 
   function orcaPanel() {
     requestAnimationFrame(paintDrawer);
-    const tabs = [["files", "files", "Files"], ["diff", "changes", "Changes"], ["checks", "checks", "Checks"], ["overview", "details", "Details"]];
-    const titles = { files: OR.repo, diff: "Changes", checks: "Checks", overview: "Details" };
-    const tools = S.tab === "files"
-      ? `<button class="icon-btn" data-act="ftcollapse" aria-label="Collapse all folders" title="Collapse all">${icon("outline")}</button><button class="icon-btn" data-act="toast" data-toast="File tree refreshed" aria-label="Refresh">${icon("refresh")}</button>`
-      : "";
-    const pane = S.tab === "files"
-      ? `<div class="ft-tools"><div class="seg2" role="group" aria-label="Search by">${["names", "contents"].map((m) => `<button data-act="ftmode" data-mode="${m}" aria-pressed="${S.ft.mode === m}">${m === "names" ? "Names" : "Contents"}</button>`).join("")}</div>
-          <label class="ft-find">${icon("filter")}<span class="sr">${S.ft.mode === "names" ? "Find files" : "Search in files"}</span><input id="ft-q" placeholder="${S.ft.mode === "names" ? "Find files" : "Search in files"}" value="${esc(S.ft.q)}" autocomplete="off"></label></div>
-          <div class="ft-list">${filesTree()}</div>`
-      : S.tab === "diff" ? changesPane() : S.tab === "checks" ? checksPane() : overview();
+    const tabs = [["diff", "changes", "Changes"], ["checks", "checks", "Verify"], ["overview", "details", "Details"]];
+    const titles = { diff: "Local diff", checks: "Verify", overview: "Details" };
+    const pane = S.tab === "checks" ? checksPane() : S.tab === "overview" ? overview() : changesPane();
     return `<div class="sheet-grip" aria-hidden="true"></div>
       <div class="pn-rail" role="tablist" aria-label="Side panel">${tabs.map(([id, ic, label]) => `<button role="tab" class="pr-tab" data-act="tab" data-tab="${id}" aria-selected="${S.tab === id}" aria-label="${label}" title="${label}">${icon(ic)}${id === "diff" ? `<span class="pr-badge">${F.diff.files.length}</span>` : ""}</button>`).join("")}
         <button class="icon-btn pn-close" data-act="panel" aria-label="Close the side panel" title="Close  \\">${icon("panel")}</button></div>
-      <div class="pn-head"><b>${esc(titles[S.tab])}</b>${tools}</div>
+      <div class="pn-head"><b>${esc(titles[S.tab] || titles.diff)}</b></div>
       <div class="pn-body pn-orca">${pane}</div>`;
   }
 
-  function openFile(path, mode = "") {
-    S.view = { path, mode };
+  function openFile(path) {
+    if (!pathFile(path)) return;
+    S.view = { path };
     if (!S.panel) { S.panel = true; app.dataset.panel = "open"; paint("header", "panel"); }
     paintDrawer();
   }
@@ -327,7 +251,7 @@
   function railView() {
     const groups = structuredClone(SHELL.rail.groups);
     const cur = SHELL.rail.current;
-    const trail = cur.trail[S.state] || { unread: true };
+    const trail = cur.trail[S.state] || cur.trail.needs;
     const g = groups.find((x) => x.key === st().group);
     if (!S.settled) g.rows.unshift({ ...cur, trail, glyph: st().glyph, entering: S.entering && g.key === "needs" });
     groups.find((x) => x.key === "done").doneCount = SHELL.rail.doneCount[CC.scope] + (st().group === "done" ? 1 : 0);
@@ -336,19 +260,19 @@
 
   function renderHeader() {
     const s = F.session;
-    return `<button class="icon-btn sh-back" data-act="home" aria-label="Back to sessions">${icon("back")}</button>
+    return `<button class="icon-btn sh-back" data-act="home" aria-label="Back to tickets">${icon("back")}</button>
       <div class="sh-main">
         <div class="sh-line"><h1 class="sh-title">${esc(s.title)}</h1>${glyph(st().glyph, st().word, { spin: live() })}</div>
-        <div class="sh-meta mono"><span>${esc(s.repo)}</span><span>${esc(s.branch)}</span><span>${esc(s.worktree)}</span><span class="sh-age">${esc(s.launched)}</span></div>
+        <div class="sh-meta mono"><a class="sh-factory" href="${s.factory.href}" title="${esc(s.factory.line)}">${icon("factory")}${esc(s.factory.name)} · ${esc(s.factory.hash)}</a><span>${esc(s.repo)}</span><span>${esc(s.branch)}</span><span>${esc(s.worktree)}</span><span class="sh-age">${esc(s.launched)}</span></div>
       </div>
-      <button class="btn btn-quiet sh-review" data-act="review" title="Open the review  D">${icon("diff")}<span class="lbl">Review</span><span class="count">${F.diff.files.length}</span></button>
+      <button class="btn btn-quiet sh-review" data-act="review" title="${esc(F.review.title)}  D">${icon("diff")}<span class="lbl">Diff</span><span class="count">${F.diff.files.length}</span></button>
       <button class="icon-btn" data-act="panel" aria-label="Details" aria-pressed="${S.panel}" title="Details  \\">${icon("panel")}</button>
-      <button class="icon-btn" data-act="more" aria-label="Session actions" aria-haspopup="menu" aria-expanded="false">${icon("more")}</button>`;
+      <button class="icon-btn" data-act="more" aria-label="Ticket actions" aria-haspopup="menu" aria-expanded="false">${icon("more")}</button>`;
   }
 
   const toolRow = (r, fresh = false) => orcaRow(r, fresh);
   const group = (g) => orcaGroup(g);
-  const item = (it) => (it.kind === "prose" ? `<p class="prose">${md(it.text)}</p>` : group(it));
+  const item = (it) => (it.kind === "prose" ? `<p class="prose">${md(it.text)}</p>` : it.kind === "output" ? `<pre class="step-out mono">${esc(it.text)}</pre>` : group(it));
 
   function bubble({ text, meta, kicker, queued, qi, arriving }) {
     const k = kicker ? `<div class="bubble-kicker">${esc(kicker)}</div>` : "";
@@ -358,19 +282,22 @@
     return `<div class="bubble-row${arriving ? " is-arriving" : ""}"${queued ? ' data-queued="true"' : ""}><div class="bubble">${k}<p>${esc(text)}</p></div>${m}</div>`;
   }
 
-  function resultCard(id, label, c, items) {
-    return worked(id, label, c.duration, items, `<p class="prose">${md(c.final)}</p>`,
-      `<div class="wk-foot"><span class="diffstat mono"><span class="add">${c.diffstat.add}</span> <span class="del">${c.diffstat.del}</span></span><span>${c.files}</span><span>${c.toolCalls}</span><span>${c.cost}</span><a href="#" class="pr-chip" data-act="toast" data-toast="Opens PR #${F.session.pr.number} on GitHub">${icon("pr")}<span>#${F.session.pr.number}</span></a></div>`);
+  function resultCard(id, label, c, steps) {
+    const f = F.session.factory;
+    const pr = S.state === "done" ? `<a href="#" class="pr-chip" data-act="toast" data-toast="Opens PR #${F.session.pr.number} on GitHub">${icon("pr")}<span>#${F.session.pr.number}</span></a>` : "";
+    return worked(id, label, c.duration, steps, `<p class="prose">${md(c.final)}</p>`,
+      `<div class="wk-foot">${glyph("done", c.outcome)}<span class="diffstat mono"><span class="add">${c.diffstat.add}</span> <span class="del">${c.diffstat.del}</span></span><span>${c.files}</span><span>${c.toolCalls}</span><span>${c.spend}</span><a class="pr-chip mono" href="${f.href}">${icon("factory")}<span>${esc(f.hash)}</span></a>${pr}</div>`);
   }
 
   function rawLines() {
     const lines = [];
-    const push = (run, it) => {
-      if (it.kind === "prose") lines.push(`{"run":${run},"type":"assistant","text":${JSON.stringify(it.text)}}`);
-      else it.rows.forEach((r) => lines.push(`{"run":${run},"type":"tool_use","name":"${r.verb === "Ran" ? "Bash" : r.verb}","input":${JSON.stringify(r.target)}}`));
+    const push = (run, step, it) => {
+      if (it.kind === "prose") lines.push(`{"run":${run},"step":"${step}","type":"assistant","text":${JSON.stringify(it.text)}}`);
+      else if (it.kind === "output") lines.push(`{"run":${run},"step":"${step}","type":"command_output","text":${JSON.stringify(it.text)}}`);
+      else it.rows.forEach((r) => lines.push(`{"run":${run},"step":"${step}","type":"tool_use","name":"${r.verb === "Ran" ? "Bash" : r.verb}","input":${JSON.stringify(r.target)}}`));
     };
-    F.run1.items.forEach((it) => push(1, it));
-    F.run2.items.concat(F.run2.endings[S.ending] || []).forEach((it) => push(2, it));
+    F.run1.steps.forEach((s) => s.items.forEach((it) => push(1, s.name, it)));
+    run2Steps(F.run2.endings[S.ending] || F.run2.endings.needs).forEach((s) => s.items.forEach((it) => push(2, s.name, it)));
     return lines;
   }
 
@@ -383,9 +310,7 @@
         ${lines.length ? `<pre class="raw-log">${lines.map((l) => esc(l).replace(/(&quot;\w+&quot;):/g, '<span class="k">$1</span>:')).join("\n")}</pre>` : `<div class="raw-log empty"><b>No lines match “${esc(S.rawFilter)}”.</b><span>Filter by a tool name like Bash, or a path.</span></div>`}</div>`;
     }
     const r2 = F.run2;
-    const run2 = S.run2Folded
-      ? resultCard("run2", r2.label, r2.card, r2.items.concat(r2.endings.running.map((g) => ({ ...g, live: false, summary: "Ran tests, edited 1 file" }))))
-      : orcaRun2();
+    const run2 = S.run2Folded ? resultCard("run2", r2.label, r2.card, run2Steps(r2.endings.built)) : orcaRun2();
     const replies = S.replies.map((r) => bubble(r)).join("");
     const run3 = S.run3
       ? `<div class="run" id="run3"><div class="run-mark"><span>Run 3</span></div>${group({ live: true, summary: S.run3, rows: [{ verb: "Read", target: "apps/server/internal/loop/drain.go" }] })}</div>`
@@ -393,7 +318,7 @@
     const queued = S.queued.map((text, i) => bubble({ text, queued: true, qi: i })).join("");
     return `<div class="transcript">
       ${bubble({ text: F.prompt.text, meta: F.prompt.meta })}
-      ${resultCard("run1", F.run1.label, F.run1, F.run1.items)}
+      ${resultCard("run1", F.run1.label, F.run1, F.run1.steps)}
       ${bubble({ text: F.followUp.text, meta: F.followUp.meta })}
       ${run2}${replies}${run3}${queued}
     </div>`;
@@ -405,7 +330,7 @@
     if (!c) return "";
     const tone = c.quiet ? "quiet" : c.glyph === "failed" ? "failed" : "attention";
     return `<section class="nc" data-tone="${tone}" aria-label="${esc(c.word)}">
-      <div class="nc-head">${glyph(c.glyph, c.word)}</div>
+      <div class="nc-head">${glyph(c.glyph, c.word)}${c.kicker ? `<span class="nc-kicker">${esc(c.kicker)}</span>` : ""}</div>
       <h2 class="nc-title">${esc(c.title)}</h2>
       <p class="nc-why">${md(c.why)}</p>
       <div class="nc-actions">${c.actions.map((a) => `<button class="btn ${a.primary ? "btn-primary" : "btn-secondary"}" data-act="card" data-card="${a.act}" data-option="${esc(a.label)}">${esc(a.label)}${a.key && !PHONE ? kbd(a.key) : ""}</button>`).join("")}</div>
@@ -434,32 +359,34 @@
 
   function overview() {
     const s = F.session;
-    const checks = (S.state === "failed" ? F.checks.failed : []).concat(F.checks.base);
-    const liveGlyph = { running: ["running", "Running", true], needs: ["attention", "Needs you"], review: ["done", "Done"], failed: ["failed", "Failed"], killed: ["failed", "Stopped"], done: ["done", "Done"] }[S.state];
+    const checks = verifyRows();
+    const liveGlyph = { running: ["running", "Building", true], needs: ["attention", "Parked"], review: ["done", "exit 0"], failed: ["done", "exit 0"], killed: ["failed", "Killed"], done: ["done", "exit 0"] }[S.state];
     let lastRun = "";
-    const runs = F.runs.map((r) => {
+    const steps = F.steps.map((r) => {
       const head = r.run !== lastRun ? `<tr class="run-group"><td colspan="5">${r.run}</td></tr>` : "";
       lastRun = r.run;
-      const g = r.glyph === "live" ? glyph(liveGlyph[0], liveGlyph[1], { hide: true, spin: !!liveGlyph[2] }) : glyph(r.glyph, r.outcome, { hide: true });
-      return `${head}<tr class="run-row" data-act="runrow" data-run="${r.run === "Run 1" ? "run1" : "run2"}"><td>${g}</td><td>${esc(r.step)}</td><td class="muted">${r.start}</td><td class="num">${r.duration}</td><td class="num">${r.tokens}</td></tr>`;
+      const g = r.glyph === "live" ? glyph(liveGlyph[0], liveGlyph[1], { hide: true, spin: !!liveGlyph[2] }) : glyph(r.glyph, r.word, { hide: true });
+      return `${head}<tr class="run-row" data-act="runrow" data-run="${r.run === "Run 1" ? "run1" : "run2"}"><td>${g}</td><td class="mono">${esc(r.step)}</td><td class="muted">${esc(r.model)}</td><td class="num">${esc(r.duration)}</td><td class="num">${esc(r.spend)}</td></tr>`;
     }).join("");
     const dep = (d) => `<li>${glyph(d.glyph, d.word, { hide: true })}<span class="dep-title">${esc(d.title)}</span><span class="dep-ref">${d.ref}</span></li>`;
     const k = F.stack;
-    return `<div class="pn-section">
-        <a href="#" class="pr-line" data-act="toast" data-toast="Opens PR #${s.pr.number} on GitHub">${icon("pr")}<span class="pr-num">#${s.pr.number}</span><span class="pr-title">${esc(s.pr.title)}</span></a>
-        <span class="pr-state">${S.state === "done" ? s.pr.merged : s.pr.state}</span>
-      </div>
+    const pr = S.state === "done"
+      ? `<a href="#" class="pr-line" data-act="toast" data-toast="Opens PR #${s.pr.number} on GitHub">${icon("pr")}<span class="pr-num">#${s.pr.number}</span><span class="pr-title">${esc(s.pr.title)}</span></a><span class="pr-state">${esc(s.pr.merged)}</span>`
+      : `<div class="pr-line">${icon("pr")}<span class="pr-title">${esc(s.pr.none)}</span></div><span class="pr-state">${esc(S.state === "review" ? s.pr.noneLine : s.raise.line)}</span>`;
+    return `<div class="pn-section">${pr}</div>
+      <div class="pn-section" data-component="TicketFactory"><h3>Factory</h3>
+        <a class="pn-factory" href="${s.factory.href}">${icon("factory")}<b class="mono">${esc(s.factory.name)} · ${esc(s.factory.hash)}</b></a>
+        <p class="pn-note">${esc(s.factory.line)}</p></div>
       <div class="pn-section"><dl class="stats">${s.stats.map((x) => `<div class="stat"><dt>${x.label}</dt><dd>${x.value}${x.sub ? `<small>${x.sub}</small>` : ""}</dd></div>`).join("")}</dl></div>
       <div class="pn-section"><h3>Protected paths<span class="h-aside">${F.protected.length}</span></h3>
         <ul class="protect">${F.protected.map((p) => `<li><span class="mono">${esc(p.path).replace(/\//g, "/<wbr>")}</span><span class="rule">${esc(p.rule)}</span></li>`).join("")}</ul></div>
-      <div class="pn-section"><h3>Checks</h3><table class="tbl"><tbody>${checks.map((c) => `<tr><td>${glyph(c.glyph, c.word)}</td><td>${esc(c.name)}</td><td class="muted">${esc(c.attempt)}</td><td class="num">${esc(c.time)}</td></tr>`).join("")}</tbody></table></div>
-      <div class="pn-section"><h3>Runs</h3>
-        <table class="tbl"><thead><tr><th></th><th>Step</th><th>Start</th><th class="num">Time</th><th class="num">Tokens</th></tr></thead><tbody>${runs}</tbody></table></div>
+      <div class="pn-section"><h3>Verify</h3><table class="tbl"><tbody>${checks.map((c) => `<tr><td>${glyph(c.glyph, c.word)}</td><td class="mono">${esc(c.name)}</td><td class="muted">${esc(c.attempt)}</td><td class="num">${esc(c.time)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="pn-section" data-component="TicketSteps"><h3>Steps</h3>
+        <table class="tbl"><thead><tr><th></th><th>Step</th><th>Model</th><th class="num">Time</th><th class="num">Spend</th></tr></thead><tbody>${steps}</tbody></table></div>
       <div class="pn-section"><h3>Tool calls<span class="h-aside">34</span></h3>
         <ul class="mixes">${F.tools.map((t) => `<li><span class="mix-name">${t.name}</span><span class="meter"><span class="meter-fill" style="width:${t.pct}%"></span></span><span class="mix-n">${t.count}</span></li>`).join("")}</ul>
-        <h4>Stages</h4>
-        <ul class="mixes">${F.stages.map((t) => `<li><span class="mix-name">${t.name}</span><span></span><span class="mix-n">${t.time}</span></li>`).join("")}</ul>
-        <a href="insights.html?ticket=212" class="pn-link">${esc(F.insightsLink)}${icon("arrow")}</a></div>
+        <a href="insights.html?ticket=212" class="pn-link">${esc(F.insightsLink)}${icon("arrow")}</a>
+        <a href="${F.session.factory.href}" class="pn-link">${esc(F.factoryLink)}${icon("arrow")}</a></div>
       <div class="pn-section"><h3>Feature</h3>
         <div class="stack-head"><b>${esc(k.feature)}</b><span>${k.merged} of ${k.total} merged · ${k.wave}</span></div>
         <div class="meter"><span class="meter-fill is-done" style="width:${k.pct}%"></span></div>
@@ -548,10 +475,14 @@
 
   function reviewDock() {
     const n = S.rv.comments.length, t = fileOrder.length, all = S.rv.viewed.size === t;
+    const blocked = F.verbTable.raisepr.unavailableIn[S.state];
+    const raise = S.pending.has("raisepr")
+      ? `<button class="btn is-queued" aria-disabled="true">${glyph("queued", "Queued", { hide: true })}Raise queued</button>`
+      : `<button class="btn ${all && !n && !blocked ? "btn-primary" : "btn-secondary"}" data-act="raise"${blocked ? ` aria-disabled="true" title="${esc(blocked)}"` : ""}>${icon("pr")}${esc(F.review.raise)}</button>`;
     return `<button class="rv-ccount" data-act="pending" aria-haspopup="dialog" aria-expanded="false">${icon("comment")}${n} ${n === 1 ? "comment" : "comments"}</button>
       <span class="rv-sep"></span>${chipBtn("model")}${chipBtn("effort")}<span class="spacer"></span>
       ${all ? `<span class="rv-done is-arriving">${glyph("done", `All ${t} files reviewed`)}</span>` : ""}
-      <button class="btn ${n || all ? "btn-primary" : "btn-secondary"}" data-act="request">Request changes</button>`;
+      <button class="btn ${n ? "btn-primary" : "btn-secondary"}" data-act="request">Request changes</button>${raise}`;
   }
 
   function pager() {
@@ -566,7 +497,7 @@
     const d = F.diff;
     return `<div class="rv-head">
         <button class="icon-btn" data-act="rvback" aria-label="Back" title="Back to the transcript  Esc">${icon("back")}</button>
-        <div class="rv-title"><h1>Review</h1><span class="mono">${esc(F.session.branch)} → ${d.base} · ${d.tip}</span></div>
+        <div class="rv-title"><h1>${esc(F.review.title)}</h1><span class="mono">${esc(F.session.branch)} → ${d.base} · ${d.tip}</span><span class="rv-sub">${esc(F.review.sub)}</span></div>
         <div class="rv-progress">${reviewProgress()}</div>
         <button class="icon-btn" data-act="keys" aria-label="Keyboard shortcuts" title="Shortcuts  ?"><kbd>?</kbd></button>
       </div>
@@ -578,9 +509,9 @@
   }
 
   const app = document.getElementById("app");
-  app.innerHTML = `<aside class="rail" aria-label="Navigation and sessions"></aside>
-    <main class="session"><header class="sh"></header><div class="scroll"><div class="scroll-inner"></div></div><div class="dock"></div><div class="review"></div></main>
-    <div class="scrim" data-act="panel"></div><aside class="drawer" aria-label="File viewer"></aside><aside class="panel" aria-label="Session details"></aside>`;
+  app.innerHTML = `<aside class="rail" aria-label="Navigation and tickets"></aside>
+    <main class="session" data-component="TicketPage"><header class="sh"></header><div class="scroll"><div class="scroll-inner"></div></div><div class="dock"></div><div class="review" data-component="DiffReview"></div></main>
+    <div class="scrim" data-act="panel"></div><aside class="drawer" aria-label="Diff viewer"></aside><aside class="panel" aria-label="Ticket details"></aside>`;
   app.dataset.screen = S.screen === "rail" ? "rail" : "page";
   CC.boot({
     page: "session",
@@ -665,7 +596,7 @@
     const chip = S.chip;
     S.chip = null;
     leaveCard(() => {
-      S.replies.push({ text, meta: "You · now", kicker: chip ? (chip.kind === "fixci" ? "Fix CI" : `Replying to: ${chip.title}`) : "", arriving: true });
+      S.replies.push({ text, meta: "You · now", kicker: chip ? (chip.kind === "fixci" ? F.verbTable.fixci.label : `Replying to: ${chip.title}`) : "", arriving: true });
       S.state = "between";
       $(".dock").innerHTML = renderComposer();
       bindComposer();
@@ -684,7 +615,7 @@
   }
 
   function fixCI() {
-    S.chip = { label: "Fix CI", title: "edit the prompt, then send", kind: "fixci", prefill: F.fixCIPrompt };
+    S.chip = { label: F.verbTable.fixci.label, title: "edit the prompt, then send", kind: "fixci", prefill: F.fixCIPrompt };
     S.mode = "transcript";
     paint();
     const input = $("#cm-input");
@@ -716,20 +647,23 @@
     if (key === "settle") {
       leaveCard(() => { S.settled = true; paint("dock", "rail"); toast("Settle queued for #212"); });
     } else if (key === "kill") {
-      toast("Kill queued for run 2 · pgid 48213");
+      toast("Kill queued for the follow-up step · pgid 48213");
       later(900, () => leaveCard(() => {
         const g = $(".tg[data-live]");
-        if (g) g.outerHTML = group({ summary: "Killed while running tests", rows: F.run2.endings.running[0].rows.concat([{ verb: "Ran", target: "go test ./apps/server/internal/loop/...", failed: true }]) });
+        if (g) g.outerHTML = group({ summary: "Killed while running tests", rows: F.run2.endings.running.items[0].rows.concat([{ verb: "Ran", target: "go test ./apps/server/internal/loop/...", failed: true }]) });
         setState("killed", { enter: true });
       }));
     } else if (key === "remove") {
       S.pending.add("remove");
       toast("Remove queued. The loop deletes the worktree on its next tick.");
-    } else if (key === "disarm") {
-      S.pending.add("disarm");
-      toast("Disarm queued. The loop drops the armed launch on its next tick.");
+    } else if (key === "raisepr") {
+      S.pending.add("raisepr");
+      toast(F.review.raised);
+      if (S.mode === "review") $(".rv-dock").innerHTML = reviewDock();
     }
   }
+
+  const unavailable = (k) => F.verbTable[k].unavailableIn?.[S.state];
 
   function moreMenu(anchor) {
     const keys = F.verbs[S.state] || F.verbs.needs;
@@ -740,14 +674,14 @@
       const pending = S.pending.has(k);
       const sep = v.section !== lastSection && lastSection ? '<div class="mi-sep"></div>' : "";
       lastSection = v.section;
-      const disabled = pending || v.unavailable;
-      const aside = pending ? '<span class="mi-aside">Queued</span>' : v.unavailable ? `<span class="mi-aside">${esc(v.unavailable)}</span>` : "";
+      const disabled = pending || unavailable(k);
+      const aside = pending ? '<span class="mi-aside">Queued</span>' : unavailable(k) ? `<span class="mi-aside">${esc(unavailable(k))}</span>` : "";
       return `${sep}<button class="mi${v.danger ? " is-danger" : ""}" role="menuitem" data-pick="${k}"${disabled ? ' aria-disabled="true"' : ""}><span class="mi-label">${esc(label)}</span>${aside}${disabled ? "" : kbd(v.key)}</button>`;
     }).join("");
-    openPop(anchor, `<div class="pop-title">Session</div>${items}`, (k) => {
+    openPop(anchor, `<div class="pop-title">Ticket</div>${items}`, (k) => {
       const v = F.verbTable[k];
       if (S.pending.has(k)) return toast(`${v.label} is already queued`);
-      if (v.unavailable) return toast(v.why);
+      if (unavailable(k)) return toast(v.why);
       verb(k);
     });
   }
@@ -965,6 +899,7 @@
     paint();
     S.replies.forEach((r) => { r.arriving = false; });
     if (live()) { toast("Queued for when this run ends"); return; }
+    toast(F.request.sent);
     leaveCard(() => {
       S.state = "between";
       $(".dock").innerHTML = renderComposer();
@@ -979,24 +914,12 @@
       tab: () => { S.tab = t.dataset.tab; paint("panel"); },
       ot: () => { const r = t.closest(".ot"); r.dataset.open = String(r.dataset.open !== "true"); t.setAttribute("aria-expanded", r.dataset.open); },
       otmore: () => { t.closest(".ot").querySelector(".ot-out").dataset.full = "true"; t.remove(); },
-      ft: () => {
-        const p = t.dataset.path;
-        if (t.hasAttribute("aria-expanded")) {
-          if (S.ft.open.has(p)) S.ft.open.delete(p); else S.ft.open.add(p);
-          $(".ft-list").innerHTML = filesTree();
-          $(`.ft-row[data-path="${CSS.escape(p)}"]`)?.focus();
-          return;
-        }
-        openFile(p, t.dataset.mode || "");
-      },
-      ftmode: () => { S.ft.mode = t.dataset.mode; paint("panel"); $("#ft-q").focus(); },
-      ftcollapse: () => { S.ft.open.clear(); $(".ft-list").innerHTML = filesTree(); },
-      vwmode: () => { S.view.mode = t.dataset.mode; paintDrawer(); $(`.vw-modes [data-mode="${t.dataset.mode}"]`)?.focus(); },
+      ft: () => openFile(t.dataset.path),
       vwclose: () => {
         const p = S.view.path;
         S.view = null;
         paintDrawer();
-        ($(`.ft-row[data-path="${CSS.escape(p)}"], .chg-row[data-path="${CSS.escape(p)}"]`) || $(".pr-tab[aria-selected=true]"))?.focus();
+        ($(`.chg-row[data-path="${CSS.escape(p)}"]`) || $(".pr-tab[aria-selected=true]"))?.focus();
       },
       more: () => moreMenu(t),
       chip: () => chipMenu(t),
@@ -1038,6 +961,10 @@
       pending: () => pendingMenu(t),
       request: () => requestDialog(),
       sendrequest: () => sendRequest(),
+      raise: () => {
+        if (unavailable("raisepr")) return toast(F.verbTable.raisepr.why);
+        confirmVerb("raisepr");
+      },
     };
     return actions[act]?.();
   }
@@ -1053,10 +980,6 @@
       $(".tree-list").innerHTML = renderTree();
       $$(".rf").forEach((el) => { el.hidden = !fileById[el.dataset.file].path.toLowerCase().includes(S.rv.filter.toLowerCase()); });
       if (!$(".tree-list .tf:not([hidden])")) $(".tree-list").insertAdjacentHTML("beforeend", `<div class="tree-empty">No files match “${esc(S.rv.filter)}”.</div>`);
-    }
-    if (e.target.id === "ft-q") {
-      S.ft.q = e.target.value;
-      $(".ft-list").innerHTML = filesTree();
     }
     if (e.target.id === "raw-filter") {
       S.rawFilter = e.target.value;

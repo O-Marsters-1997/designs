@@ -42,7 +42,7 @@
     S("job-scraper", "olly/job-scraper", 35, "Golden file helper", "testing", 14, "14d", 1.05, "1h 45m", 1, 1, false),
   ];
   const UNLAUNCHED = [
-    { title: "Rail unread", tickets: 3, ready: 1, waves: 3 },
+    { title: "Factory hashes", tickets: 3, ready: 1, waves: 3 },
     { title: "Composer pickers, part 2", tickets: 4, ready: 2, waves: 2 },
     { title: "Insights all-time range", tickets: 2, ready: 2, waves: 1 },
   ];
@@ -52,7 +52,7 @@
   });
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const money = (n) => `$${n.toFixed(2)}`;
+  const money = (n) => `${Math.round(n * 2.2)}% of five-hour`;
   const glyph = (g, word) => `<span class="glyph glyph-${g}"><span class="sr">${esc(word)}</span></span>`;
   const outcomeWord = (t) => (t.outcome === "merged" ? "Merged" : "Closed, not merged");
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

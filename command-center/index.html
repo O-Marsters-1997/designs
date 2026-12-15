@@ -50,27 +50,23 @@ button:focus-visible { outline: 2px solid oklch(0.56 0.15 276 / 0.6); outline-of
 </main>
 <script>
 const PAGES = [
-  ["Session", [
-    ["Needs you", "session.html?state=needs"],
-    ["Running", "session.html?state=running"],
-    ["Failed", "session.html?state=failed"],
+  ["Ticket", [
+    ["Parked · question", "session.html?state=needs"],
+    ["Building", "session.html?state=running"],
+    ["Parked · after 2 fix rounds", "session.html?state=failed"],
+    ["Awaiting raise", "session.html?state=review"],
+    ["Stopped", "session.html?state=killed"],
     ["Merged", "session.html?state=done"],
     ["Details panel", "session.html?state=running&panel=overview"],
-    ["Details · Diff tab", "session.html?state=needs&panel=diff"],
-    ["Review", "session.html?state=needs&mode=review"],
-    ["Review · 5 of 6 viewed", "session.html?state=needs&mode=review&viewed=5"],
-    ["Review · one file (phone)", "session.html?state=needs&mode=review&rscreen=file"],
+    ["Review the local diff", "session.html?state=review&mode=review"],
+    ["Review · 5 of 6 viewed", "session.html?state=review&mode=review&viewed=5"],
+    ["Review · one file (phone)", "session.html?state=review&mode=review&rscreen=file"],
     ["Rail screen (phone)", "session.html?state=needs&screen=rail"],
   ]],
-  ["Session · side panel (Paper)", [
-    ["Files tree", "session.html?state=needs&panel=files"],
-    ["Markdown viewer · AGENTS.md", "session.html?state=needs&panel=files&file=AGENTS.md&view=preview"],
-    ["Markdown viewer · ADR 9", "session.html?state=needs&panel=files&file=docs/adr/0009-the-loop-owns-reconciled-state.md&view=preview"],
-    ["Code viewer · drain.go", "session.html?state=needs&panel=files&file=apps/server/internal/loop/drain.go&view=source"],
-    ["Code viewer · tick.go", "session.html?state=failed&panel=files&file=apps/server/internal/loop/tick.go&view=source"],
-    ["Diff view · drain.go", "session.html?state=needs&panel=diff&file=apps/server/internal/loop/drain.go&view=diff"],
-    ["Changes tab", "session.html?state=needs&panel=diff"],
-    ["Checks tab · failed", "session.html?state=failed&panel=checks"],
+  ["Ticket · side panel", [
+    ["Changes tab", "session.html?state=review&panel=diff"],
+    ["Diff view · drain.go", "session.html?state=review&panel=diff&file=apps/server/internal/loop/drain.go"],
+    ["Verify tab · parked", "session.html?state=failed&panel=checks"],
   ]],
   ["Settings", [
     ["General", "settings.html"],
@@ -83,7 +79,13 @@ const PAGES = [
     ["Search · “merge”", "settings.html?q=merge"],
   ]],
   ["Home", [["Inbox", "home.html"]]],
-  ["Factory", [["Queue", "factory.html"], ["Pipeline", "factory.html?tab=pipeline"], ["Paused for usage", "factory.html?usage=high"]]],
+  ["Queue", [["Up next", "queue.html"], ["Pipeline", "queue.html?tab=pipeline"], ["Paused for usage", "queue.html?usage=high"]]],
+  ["Factories", [
+    ["implement", "factories.html"],
+    ["Compare with a83d6e0", "factories.html?f=implement&compare=a83d6e0"],
+    ["acme-review · too few merges", "factories.html?f=acme-review&compare=e2a9c13"],
+    ["Command-only · verify-only", "factories.html?f=verify-only"],
+  ]],
   ["Tickets", [["All tickets", "tickets.html"]]],
   ["Settled & empty (prototype)", [
     ["Home · busy", "home.html?variant=A&state=busy"],
@@ -97,6 +99,8 @@ const PAGES = [
     ["Tickets · first run", "tickets.html?variant=A&state=first-run"],
   ]],
   ["Feature", [
+    ["Plan awaiting approval", "feature.html?id=spend"],
+    ["Plan · waves", "feature.html?id=spend&view=waves"],
     ["Graph", "feature.html?view=graph"],
     ["Graph · #212 selected", "feature.html?view=graph&node=t212"],
     ["Board", "feature.html?view=board"],
@@ -105,10 +109,9 @@ const PAGES = [
     ["Launch · usage high", "feature.html?id=rail&launch=1&usage=high"],
     ["Billing (acme)", "feature.html?id=billing"],
   ]],
-  ["Insights", [["Overview · 7 days", "insights.html"], ["30 days", "insights.html?range=30d"], ["Cost for #212", "insights.html?ticket=212"]]],
+  ["Insights", [["Overview · 7 days", "insights.html"], ["30 days", "insights.html?range=30d"], ["Spend for #212", "insights.html?ticket=212"]]],
   ["Projects", [["Projects", "projects.html"], ["Repo · acme/web", "projects.html?repo=acme/web"], ["Refused repo", "projects.html?repo=acme/legacy-admin"]]],
   ["Activity", [["Feed", "activity.html"], ["Failed", "activity.html?outcome=Failed"]]],
-  ["Logs", [["Loop log", "logs.html"], ["Session runs", "logs.html?source=session"]]],
 ];
 const q = new URLSearchParams(location.hash.slice(1));
 const s = { src: q.get("src") || PAGES[0][1][0][1], w: q.get("w") || "1440", scope: q.get("scope") || "" };
